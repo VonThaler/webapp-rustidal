@@ -5,6 +5,12 @@
 - [x] Core shell, design tokens, lazy plugin loader, persistent session
 - [x] **Fix 1 — Overflow**: removed `position:relative` on `playerContent` (breaks `display:contents` grid) and stopped shrinking `#footerPlayer` below its content; switched to TIDAL's own layout variables (`--miniPlayerHeight: 80px`, `--miniPlayerClearance`, `--headerHeight: 56px`) and removed stacked padding on layout containers. Verified at 800x560, 1280x800, 1536x864@125%, 1280x720@150%, 1280x720@200%, 640x400@200%: all player controls inside the footer and viewport, no document overflow.
 
+## Resolved from ISSUES.md (read-only; ISSUES.md is not edited here)
+- [x] Bottom black transparent bar — `--miniPlayerClearance` now equals `--miniPlayerHeight` (80px) so TIDAL's bottom spacer is fully covered; softened `#rd-glow` fade so it doesn't form a hard band. Verified geometry + playback, commit `ac64e81`.
+- [x] Black native top title bar — removed window decorations (`decorations(false)`), added a 32px in-app `#rd-titlebar` (panel blur, 1px divider, "rustidal" label, minimize/maximize/close buttons via `rd_window_control`), and shifted `#wimp`/header below it via `--os-title-bar-height: 32px`. Verified at all sizes/scales + maximize control + playback, commit `f470fdf`.
+- [x] Settings switches/sliders — TIDAL draws its pill on `<label>` (input is `opacity:0`), so reskinned `label:has(input[class*="_switch_"])` and `input[type=range]` to thin accent/neutral controls on the 8px grid. Verified in settings screenshot + playback, commit `9aaa045`.
+- [x] Last.fm popups blocked — `on_new_window` and `on_navigation` hand external URLs to the system browser via `ShellExecuteW` and deny in-app popups; TIDAL's "Please allow popups" toast no longer appears. Verified + playback, commit `25ed06e`.
+
 ## Next
 - [x] **Fix 2 — Sidebar lag**: caused by our `transition: width/transform` on the sidebar wrapper (conflicting with TIDAL's own animation, forcing full-app style/layout recalc every frame) plus per-item transitions and a `MutationObserver` that rescanned all `a, button` on every DOM mutation. Removed our width/item transitions; observer now batches added nodes in rAF and scans only added subtrees. TIDAL keeps its own sidebar animation.
   - Profile (6 toggles, `tools/profile-sidebar.mjs`):
