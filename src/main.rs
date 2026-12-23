@@ -172,7 +172,22 @@ fn main() {
                 .background_color(tauri::window::Color(10, 10, 10, 255))
                 .initialization_script(include_str!("../inject/core.js"))
                 .build()?;
-            let _ = win;
+            let win_eval = win.clone();
+            win.on_window_event(move |event| {
+                // tao reports Windows minimize as a 0x0 resize; restore as non-zero resize or focus.
+                let hidden = match event {
+                    tauri::WindowEvent::Resized(size) => Some(size.width == 0 || size.height == 0),
+                    tauri::WindowEvent::Focused(true) => Some(false),
+                    _ => None,
+                };
+                if let Some(h) = hidden {
+                    let _ = win_eval.eval(if h {
+                        "window.__RD && window.__RD.setVisibility(true)"
+                    } else {
+                        "window.__RD && window.__RD.setVisibility(document.hidden)"
+                    });
+                }
+            });
             plugins::on_startup(&handle, &settings);
             Ok(())
         })

@@ -29,6 +29,14 @@
       if (el) el.remove();
     },
     on: function (key) { return !!RD.settings.toggles[key]; },
+    hidden: false,
+    setVisibility: function (hidden) {
+      var h = !!hidden || !!document.hidden;
+      if (RD.hidden === h) return;
+      RD.hidden = h;
+      document.documentElement.classList.toggle('rd-hidden', h);
+      RD.event('visibility', { hidden: h });
+    },
     event: function (name, detail) {
       document.dispatchEvent(new CustomEvent('rd:' + name, { detail: detail }));
     },
@@ -88,6 +96,7 @@
   }
 
   RD.setArt = function (url) {
+    if (RD.hidden) return;
     layers();
     if (!RD.layers || !url) return;
     var L = RD.layers;
@@ -170,6 +179,50 @@
     for (var i = 0; i < nodes.length; i++) markPromoLeaf(nodes[i]);
   }
 
+  // Load only what's visible: mark distant sections with content-visibility:auto
+  // and let the browser defer off-screen image loads. Class/attribute changes only.
+  var lazyQueued = false;
+  function lazyScan() {
+    if (RD.hidden || lazyQueued) return;
+    lazyQueued = true;
+    requestAnimationFrame(function () {
+      lazyQueued = false;
+      var vh = window.innerHeight || 800;
+      var far = vh + 600;
+      var sections = document.querySelectorAll(
+        '.mainContent > div > *, [data-test="main"] section, [class*="_feed_"] > *, ' +
+        '[class*="_grid_"], [class*="_section_"], [class*="_shelf_"]'
+      );
+      var n = Math.min(sections.length, 80);
+      for (var i = 0; i < n; i++) {
+        var el = sections[i];
+        var r = el.getBoundingClientRect();
+        if (r.height < 120) continue;
+        if (r.top > far || r.bottom < -far) {
+          if (!el.classList.contains('rd-offscreen')) el.classList.add('rd-offscreen');
+        } else if (el.classList.contains('rd-offscreen')) {
+          el.classList.remove('rd-offscreen');
+        }
+      }
+      var imgs = document.querySelectorAll('[data-test="main"] img, [class*="_feed_"] img');
+      var im = Math.min(imgs.length, 200);
+      for (var j = 0; j < im; j++) {
+        var img = imgs[j];
+        var ir = img.getBoundingClientRect();
+        var isFar = ir.top > far || ir.bottom < -far;
+        if (isFar && !img.complete && img.getAttribute('loading') !== 'lazy') {
+          img.setAttribute('loading', 'lazy');
+          img.setAttribute('decoding', 'async');
+          img.setAttribute('rd-lazy', '1');
+        } else if (!isFar && img.getAttribute('rd-lazy') === '1') {
+          img.removeAttribute('rd-lazy');
+          img.setAttribute('loading', 'eager');
+        }
+      }
+    });
+  }
+  RD.lazyScan = lazyScan;
+
   RD.sync = function () {
     return Promise.all([
       RD.invoke('rd_state'),
@@ -235,8 +288,13 @@
   function ready() {
     RD.sync().then(function () {
       RD.tick();
-      setInterval(RD.tick, 1000);
-      // Light DOM mutation observer for promo hiding + visual refresh
+      setInterval(function () { if (!RD.hidden) RD.tick(); }, 1000);
+      document.addEventListener('visibilitychange', function () { RD.setVisibility(document.hidden); });
+      document.addEventListener('scroll', lazyScan, { passive: true, capture: true });
+      window.addEventListener('resize', lazyScan, { passive: true });
+      setInterval(lazyScan, 5000);
+      lazyScan();
+      // Light DOM mutation observer for promo hiding + lazy scan
       var promoQueued = false;
       var mo = new MutationObserver(function (records) {
         if (window.__RD_DISABLE_PROMO_OBSERVER || promoQueued) return;
@@ -247,6 +305,7 @@
             var added = records[i].addedNodes;
             for (var j = 0; j < added.length; j++) markPromo(added[j]);
           }
+          lazyScan();
         });
       });
       mo.observe(document.body, { childList: true, subtree: true });

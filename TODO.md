@@ -11,7 +11,7 @@
     - Before: avg 6.20ms, p50 4.20ms, p95 8.30ms, p99 58.50ms, max 125.10ms; 37 frames >16.7ms, 24 >33.3ms, 2 >100ms; RecalcStyle 1401.2ms, Layout 66.2ms, Task 2761.8ms.
     - After: avg 5.49ms, p50 4.20ms, p95 4.30ms, p99 62.60ms, max 91.80ms; 25 frames >16.7ms, 18 >33.3ms, 0 >100ms; RecalcStyle 1043.5ms, Layout 49.4ms, Task 1679.6ms.
   - Residual ~174ms RecalcStyle per toggle is TIDAL's own sidebar animation (isolated by disabling individual CSS rules: removing blur/art filters/universal font after our transitions made no further difference).
-- [ ] **Fix 3 — Load only what's visible**: lazy images, `content-visibility: auto`, pause visualiser/glow/animations when hidden/minimised
+- [x] **Fix 3 — Load only what's visible**: `RD.lazyScan()` (rAF-batched, on scroll/resize/mutation/5s) marks distant sections with `.rd-offscreen` (`content-visibility:auto; contain-intrinsic-size:auto 480px`) and sets `loading="lazy" decoding="async"` on far off-screen images, restoring `eager` near the viewport; class/attribute changes only, never removes/rebuilds TIDAL DOM. `RD.setVisibility()` + `visibilitychange` + Tauri window resize-to-0 (Windows minimize) adds `.rd-hidden`, hiding glow/backdrop, pausing CSS animations/transitions and the 1s poll; plugins receive `rd:visibility` to suspend the visualiser. Verified: 5 offscreen sections, 109 lazy images, glow/backdrop hidden & animations paused when hidden, playback OK, geometry unchanged.
 - [ ] **Fix 4 — Artwork coverage**: finish each page/component below
 
 ## Artwork / custom-style coverage inventory

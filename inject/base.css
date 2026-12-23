@@ -207,6 +207,21 @@ body button, body a, body input, body time, body span, body p, body div {
   .rd-floating { background: var(--rd-panel-solid) !important; }
 }
 
+/* Load only what's visible: off-screen sections skip render work,
+   off-screen images defer loading. Classes only — never remove/rebuild TIDAL DOM. */
+.rd-offscreen {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+html.rd-hidden #rd-backdrop, html.rd-hidden #rd-glow {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+html.rd-hidden *, html.rd-hidden *::before, html.rd-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
