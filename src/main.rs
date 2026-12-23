@@ -1,3 +1,6 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod instance;
 mod plugins;
 mod settings;
 mod state;
@@ -178,7 +181,14 @@ fn open_external(url: &str) {
     let target: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
     let verb: Vec<u16> = "open\0".encode_utf16().collect();
     unsafe {
-        ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 5);
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            5,
+        );
     }
 }
 
@@ -188,6 +198,9 @@ fn is_tidal(url: &tauri::Url) -> bool {
 }
 
 fn main() {
+    if !instance::acquire() {
+        return;
+    }
     if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
         std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
     }
