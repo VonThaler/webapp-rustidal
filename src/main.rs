@@ -173,6 +173,20 @@ fn rd_window_alpha(app: tauri::AppHandle, alpha: u8) {
     }
 }
 
+fn open_external(url: &str) {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    let target: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    let verb: Vec<u16> = "open\0".encode_utf16().collect();
+    unsafe {
+        ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 5);
+    }
+}
+
+fn is_tidal(url: &tauri::Url) -> bool {
+    let host = url.host_str().unwrap_or("");
+    host == "tidal.com" || host.ends_with(".tidal.com") || host == "listen.tidal.com"
+}
+
 fn main() {
     if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
         std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
@@ -194,6 +208,21 @@ fn main() {
                 .transparent(true)
                 .background_color(tauri::window::Color(10, 10, 10, 255))
                 .initialization_script(include_str!("../inject/core.js"))
+                .on_navigation(|url| {
+                    if is_tidal(url) {
+                        true
+                    } else {
+                        // External links (e.g. Last.fm OAuth) open in the system browser.
+                        open_external(url.as_str());
+                        false
+                    }
+                })
+                .on_new_window(|url, _features| {
+                    // TIDAL's Last.fm Connect calls window.open(); WebView2 blocks popups
+                    // by default, so hand external popups to the system browser.
+                    open_external(url.as_str());
+                    tauri::webview::NewWindowResponse::Deny
+                })
                 .build()?;
             let win_eval = win.clone();
             win.on_window_event(move |event| {

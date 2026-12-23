@@ -1,0 +1,13 @@
+document.querySelector('[data-test="header-settings-menu-button"]').click();
+await new Promise(r => setTimeout(r, 600));
+const menu = [...document.querySelectorAll('button,a')].find(e => (e.innerText || '').trim() === 'Settings');
+if (menu) menu.click();
+await new Promise(r => setTimeout(r, 1200));
+const conn = document.querySelector('[data-test="button-lastfm"]');
+if (!conn) return 'lastfm connect button not found';
+conn.scrollIntoView({ block: 'center' });
+await new Promise(r => setTimeout(r, 300));
+conn.click();
+await new Promise(r => setTimeout(r, 1800));
+const toast = document.body.innerText.match(/Unable to open a Last\.fm login window[^\n]*/i);
+return { url: location.pathname, popupBlockedToast: toast ? toast[0] : null, bodyHasConnect: document.body.innerText.includes('Last.fm') };
