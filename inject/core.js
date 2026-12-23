@@ -243,48 +243,259 @@
   }
   RD.lazyScan = lazyScan;
 
-  RD.sync = function () {
+  // ---- Plugin runtime ------------------------------------------------------
+  // A plugin is a script evaluated as factory(RD, window, document). It may
+  // return an object with an optional destroy(). The loader runs enabled
+  // plugins one at a time, never reloads a loaded plugin, and tears down
+  // disabled ones (destroy + any timers/listeners it registered).
+
+  var pluginScopes = Object.create(null); // name -> tracked resources
+  var pluginLoading = Object.create(null); // name -> in-flight load promise
+  var pluginFailed = Object.create(null); // name -> load failed; retried after re-enable
+  var activeScope = null; // scope capturing resources while a factory runs
+
+  function isEnabled(name) {
+    return !!(RD.settings && RD.settings.toggles && RD.settings.toggles[name]);
+  }
+
+  function createScope(name) {
+    return { name: name, timers: [], listeners: [], cleanups: [], css: [], disposed: false };
+  }
+
+  function trackTimer(scope, kind, id) {
+    if (scope && !scope.disposed && id != null) scope.timers.push({ kind: kind, id: id });
+  }
+
+  function trackListener(scope, target, type, fn, opts) {
+    if (scope && !scope.disposed && target && type && fn) {
+      scope.listeners.push({ target: target, type: type, fn: fn, opts: opts });
+    }
+  }
+
+  // Release everything a plugin created: custom cleanups first (LIFO), then
+  // timers, listeners and styles. Every step is isolated so one bad teardown
+  // cannot leak the rest.
+  function disposeScope(scope) {
+    if (!scope || scope.disposed) return;
+    scope.disposed = true;
+    var i;
+    for (i = scope.cleanups.length - 1; i >= 0; i--) {
+      try { scope.cleanups[i](); } catch (e) { console.warn('[rustidal] plugin cleanup ' + scope.name, e); }
+    }
+    for (i = 0; i < scope.timers.length; i++) {
+      var t = scope.timers[i];
+      try {
+        if (t.kind === 'interval') clearInterval(t.id);
+        else if (t.kind === 'timeout') clearTimeout(t.id);
+        else cancelAnimationFrame(t.id);
+      } catch (e) {}
+    }
+    for (i = 0; i < scope.listeners.length; i++) {
+      var l = scope.listeners[i];
+      try { l.target.removeEventListener(l.type, l.fn, l.opts); } catch (e) {}
+    }
+    for (i = 0; i < scope.css.length; i++) RD.removeCss(scope.css[i]);
+    scope.timers = [];
+    scope.listeners = [];
+    scope.cleanups = [];
+    scope.css = [];
+  }
+
+  // Run plugin setup while recording timers/listeners it creates synchronously.
+  // The wrappers are restored immediately after the factory returns or throws.
+  function capture(scope, fn) {
+    var prevScope = activeScope;
+    var origInterval = window.setInterval;
+    var origTimeout = window.setTimeout;
+    var origRaf = window.requestAnimationFrame;
+    var proto = typeof EventTarget !== 'undefined' ? EventTarget.prototype : null;
+    var origAdd = proto && proto.addEventListener;
+    if (typeof origInterval === 'function') window.setInterval = function () {
+      var id = origInterval.apply(window, arguments);
+      trackTimer(scope, 'interval', id);
+      return id;
+    };
+    if (typeof origTimeout === 'function') window.setTimeout = function () {
+      var id = origTimeout.apply(window, arguments);
+      trackTimer(scope, 'timeout', id);
+      return id;
+    };
+    if (typeof origRaf === 'function') window.requestAnimationFrame = function () {
+      var id = origRaf.apply(window, arguments);
+      trackTimer(scope, 'raf', id);
+      return id;
+    };
+    if (typeof origAdd === 'function') proto.addEventListener = function (type, listener, opts) {
+      trackListener(scope, this, type, listener, opts);
+      return origAdd.call(this, type, listener, opts);
+    };
+    activeScope = scope;
+    try {
+      return fn();
+    } finally {
+      activeScope = prevScope;
+      if (typeof origInterval === 'function') window.setInterval = origInterval;
+      if (typeof origTimeout === 'function') window.setTimeout = origTimeout;
+      if (typeof origRaf === 'function') window.requestAnimationFrame = origRaf;
+      if (typeof origAdd === 'function') proto.addEventListener = origAdd;
+    }
+  }
+
+  // Per-plugin RD facade: the public API inherited from RD plus helpers that
+  // register resources with the plugin's scope (usable after load, e.g. from
+  // async callbacks, where `capture` is no longer active).
+  function pluginApi(scope) {
+    var api = Object.create(RD);
+    api.onCleanup = function (fn) {
+      if (typeof fn === 'function' && !scope.disposed) scope.cleanups.push(fn);
+    };
+    api.interval = function (fn, ms) {
+      var id = window.setInterval(fn, ms);
+      trackTimer(scope, 'interval', id);
+      return id;
+    };
+    api.timeout = function (fn, ms) {
+      var id = window.setTimeout(fn, ms);
+      trackTimer(scope, 'timeout', id);
+      return id;
+    };
+    api.listen = function (target, type, fn, opts) {
+      if (!target || !type || !fn) return function () {};
+      target.addEventListener(type, fn, opts);
+      trackListener(scope, target, type, fn, opts);
+      return function () { try { target.removeEventListener(type, fn, opts); } catch (e) {} };
+    };
+    api.css = function (id, text) {
+      if (!scope.disposed && id && id !== 'rd-base' && id !== 'rd-theme' && scope.css.indexOf(id) === -1) {
+        scope.css.push(id);
+      }
+      return RD.css(id, text);
+    };
+    return api;
+  }
+
+  // Load one enabled plugin. Rust-only plugins (no JS returned) count as
+  // loaded; failures are recorded and skipped until the toggle is re-enabled.
+  function loadPlugin(name) {
+    if (RD.loaded[name] || pluginLoading[name] || pluginFailed[name]) return pluginLoading[name] || Promise.resolve();
+    pluginLoading[name] = RD.invoke('rd_plugin_js', { name: name }).then(function (src) {
+      if (!isEnabled(name)) return;
+      if (!src) {
+        RD.loaded[name] = true;
+        return;
+      }
+      var scope = createScope(name);
+      var api;
+      try {
+        api = capture(scope, function () {
+          return new Function('RD', 'window', 'document', src)(pluginApi(scope), window, document);
+        });
+      } catch (e) {
+        console.warn('[rustidal] plugin ' + name + ' failed to load', e);
+        disposeScope(scope);
+        pluginFailed[name] = true;
+        return;
+      }
+      if (!isEnabled(name)) {
+        // Toggled off while its script was loading.
+        try { if (api && typeof api.destroy === 'function') api.destroy(); } catch (e) {}
+        disposeScope(scope);
+        return;
+      }
+      pluginScopes[name] = scope;
+      RD.plugins[name] = api || {};
+      RD.loaded[name] = true;
+    }).catch(function (e) {
+      console.warn('[rustidal] plugin ' + name, e);
+    }).then(function () {
+      delete pluginLoading[name];
+    });
+    return pluginLoading[name];
+  }
+
+  // Tear a plugin down: destroy() first, then tracked resources and CSS.
+  function unloadPlugin(name) {
+    var api = RD.plugins[name];
+    if (api && typeof api.destroy === 'function') {
+      try { api.destroy(); } catch (e) { console.warn('[rustidal] plugin ' + name + ' destroy failed', e); }
+    }
+    disposeScope(pluginScopes[name]);
+    delete pluginScopes[name];
+    RD.removeCss('rd-plugin-' + name);
+    delete RD.plugins[name];
+    delete RD.loaded[name];
+    delete pluginFailed[name];
+  }
+
+  // Unload every plugin that is no longer enabled, including failed ones so a
+  // re-enabled toggle gets a fresh attempt.
+  function unloadDisabled(enabled) {
+    var known = Object.create(null);
+    [RD.loaded, RD.plugins, pluginScopes, pluginFailed].forEach(function (map) {
+      Object.keys(map).forEach(function (name) { known[name] = true; });
+    });
+    Object.keys(known).forEach(function (name) {
+      if (enabled.indexOf(name) === -1) unloadPlugin(name);
+    });
+  }
+
+  var syncInFlight = null;
+  var syncQueued = false;
+  var lastSettingsKey = '';
+
+  function syncOnce() {
     return Promise.all([
       RD.invoke('rd_state'),
       window.__RD_BASE_CSS ? Promise.resolve(window.__RD_BASE_CSS) : RD.invoke('rd_base_css'),
     ]).then(function (res) {
-      var s = res[0];
+      var s = res[0] || {};
       window.__RD_BASE_CSS = res[1];
-      RD.settings = s.settings;
+      RD.settings = s.settings || RD.settings;
+      RD.needsProgressTicks = !!s.needsProgressTicks;
       if (RD.settings.accent) document.documentElement.style.setProperty('--rd-accent', RD.settings.accent);
       RD.css('rd-base', window.__RD_BASE_CSS || '');
       RD.css('rd-theme', s.theme_css || '');
       document.documentElement.classList.toggle('rd-perf', !!RD.settings.toggles.performance_mode);
       layers();
       hidePromo();
-      var enabled = Object.keys(RD.settings.toggles).filter(function (k) { return RD.settings.toggles[k]; });
-      // Unload disabled plugins
-      Object.keys(RD.loaded).forEach(function (name) {
-        if (enabled.indexOf(name) === -1) {
-          var p = RD.plugins[name];
-          if (p && typeof p.destroy === 'function') { try { p.destroy(); } catch (e) {} }
-          RD.removeCss('rd-plugin-' + name);
-          delete RD.plugins[name];
-          delete RD.loaded[name];
-        }
-      });
-      // Lazily load enabled plugins (serialised to keep startup predictable)
+      var enabled = Object.keys(RD.settings.toggles).filter(isEnabled);
+      unloadDisabled(enabled);
+      // One at a time keeps startup predictable and isolates failures.
       return enabled.reduce(function (chain, name) {
-        return chain.then(function () {
-          if (RD.loaded[name]) return;
-          return RD.invoke('rd_plugin_js', { name: name }).then(function (src) {
-            if (!src) return;
-            var factory = new Function('RD', 'window', 'document', src);
-            var api = factory(RD, window, document);
-            RD.plugins[name] = api || {};
-            RD.loaded[name] = true;
-          }).catch(function (e) { console.warn('[rustidal] plugin ' + name, e); });
-        });
-      }, Promise.resolve()).then(function () {
+        return chain.then(function () { return loadPlugin(name); });
+      }, Promise.resolve());
+    }).then(function () {
+      // Only notify on real changes so repeated syncs cannot make plugins
+      // re-register their listeners or intervals.
+      var key = '';
+      try { key = JSON.stringify(RD.settings); } catch (e) {}
+      if (key !== lastSettingsKey) {
+        lastSettingsKey = key;
         RD.event('settings', RD.settings);
-        return true;
-      });
+      }
+      return true;
     });
+  }
+
+  // Refresh settings, theme and the plugin set. Repeated calls coalesce, so
+  // overlapping syncs can never load the same plugin twice.
+  RD.sync = function () {
+    if (syncInFlight) {
+      syncQueued = true;
+      return syncInFlight;
+    }
+    syncInFlight = syncOnce().catch(function (e) {
+      console.warn('[rustidal] sync', e);
+      return false;
+    }).then(function (ok) {
+      syncInFlight = null;
+      if (syncQueued) {
+        syncQueued = false;
+        return RD.sync();
+      }
+      return ok;
+    });
+    return syncInFlight;
   };
 
   var lastKey = '';
@@ -305,8 +516,14 @@
     RD.event('tick', np);
   };
 
+  var booted = false;
   function ready() {
     titlebar();
+    // Boot is idempotent: repeated RD.boot() calls must not stack timers,
+    // listeners or observers.
+    if (booted) return;
+    booted = true;
+    RD.setVisibility(document.hidden);
     RD.sync().then(function () {
       RD.tick();
       setInterval(function () { if (!RD.hidden) RD.tick(); }, 1000);
