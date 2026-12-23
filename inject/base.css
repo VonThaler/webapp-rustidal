@@ -262,6 +262,42 @@ html [class*="profilePicture"] img {
   box-shadow: var(--rd-shadow) !important;
 }
 
+/* Settings switches & sliders: thin, quiet, accent only for active/progress.
+   TIDAL renders the visible pill on the <label> and keeps its <input> transparent. */
+label:has(input[type="checkbox"][class*="_switch_"]) {
+  position: relative; width: 40px; height: 24px; border-radius: 10px;
+  background: rgba(255,255,255,0.08) !important;
+  border: 1px solid var(--rd-border);
+  transition: background-color var(--rd-t-fast), border-color var(--rd-t-fast);
+}
+label:has(input[type="checkbox"][class*="_switch_"]:checked) {
+  background: var(--rd-accent) !important;
+  border-color: var(--rd-accent);
+}
+label:has(input[type="checkbox"][class*="_switch_"])::after {
+  top: 4px !important; left: 4px !important;
+  width: 16px !important; height: 16px !important;
+  border-radius: 50% !important;
+  background: var(--rd-text-dim) !important;
+  transition: left var(--rd-t-fast), background-color var(--rd-t-fast) !important;
+}
+label:has(input[type="checkbox"][class*="_switch_"]:checked)::after {
+  left: 20px !important;
+  background: var(--rd-bg) !important;
+}
+input[type="range"]:not([aria-label="Volume"]) {
+  -webkit-appearance: none; appearance: none;
+  height: 2px; border: none; border-radius: 2px;
+  background: linear-gradient(to right,
+    var(--rd-accent) var(--val, 50%), rgba(255,255,255,0.12) var(--val, 50%));
+  cursor: pointer;
+}
+input[type="range"]:not([aria-label="Volume"])::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--rd-accent); border: none;
+}
+
 /* Hide TIDAL promo / upsell clutter */
 .rd-hide-promo, [class*="promoBanner"], [class*="upsell"],
 [data-test="header-upgrade-button"], [data-test="upgrade-banner"] {
