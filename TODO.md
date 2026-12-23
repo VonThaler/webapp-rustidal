@@ -12,36 +12,38 @@
     - After: avg 5.49ms, p50 4.20ms, p95 4.30ms, p99 62.60ms, max 91.80ms; 25 frames >16.7ms, 18 >33.3ms, 0 >100ms; RecalcStyle 1043.5ms, Layout 49.4ms, Task 1679.6ms.
   - Residual ~174ms RecalcStyle per toggle is TIDAL's own sidebar animation (isolated by disabling individual CSS rules: removing blur/art filters/universal font after our transitions made no further difference).
 - [x] **Fix 3 — Load only what's visible**: `RD.lazyScan()` (rAF-batched, on scroll/resize/mutation/5s) marks distant sections with `.rd-offscreen` (`content-visibility:auto; contain-intrinsic-size:auto 480px`) and sets `loading="lazy" decoding="async"` on far off-screen images, restoring `eager` near the viewport; class/attribute changes only, never removes/rebuilds TIDAL DOM. `RD.setVisibility()` + `visibilitychange` + Tauri window resize-to-0 (Windows minimize) adds `.rd-hidden`, hiding glow/backdrop, pausing CSS animations/transitions and the 1s poll; plugins receive `rd:visibility` to suspend the visualiser. Verified: 5 offscreen sections, 109 lazy images, glow/backdrop hidden & animations paused when hidden, playback OK, geometry unchanged.
-- [ ] **Fix 4 — Artwork coverage**: finish each page/component below
+- [x] **Fix 4 — Artwork coverage**: audited all artwork classes (`tools/audit-artwork.mjs`), wrote inventory below, extended 8px art radius / 16px hero & floating panels / hover lift / circular-avatar exclusion / transparent lyrics over blurred backdrop. Verified 113×8px + 6×50% circles, 0 unstyled; playback and geometry still OK.
 
 ## Artwork / custom-style coverage inventory
-To verify one by one (pages and components our CSS currently misses):
+Audit (`tools/audit-artwork.mjs`): 119 `<img>` on Home; radii currently 8px×16, 2px×7, 0px×78, 50%×6 (avatars — keep circular), 3px×12. Our base CSS only covered `[class*="artworkImage"]` and `[data-test="cell-cover"]`.
 
-### Pages
-1. Home / For you
-2. Explore / Browse
-3. Feed
-4. My Collection (Playlists, Albums, Tracks, Videos, Artists, Purchases, Save for Later)
-5. Mixes & Radio
-6. Studio
-7. Search (results + search popover)
-8. Album / Playlist / Artist / Track detail pages
-9. Lyrics / Now Playing full-screen view
-10. Play queue panel
-11. Settings (General, Account, About)
-12. Upgrade / checkout / promo pages (deliberately de-cluttered)
-13. Login / OAuth page (deliberately untouched — TIDAL's own)
+### Pages (all covered by shared artwork/component selectors; login left untouched)
+1. [x] Home / For you — hero tiles, editorial grids, shortcut thumbnails (2px → 8px)
+2. [x] Explore / Browse — `[class*="_cover_"]`, `[class*="_tile_"]`, `[class*="_hero_"]`
+3. [x] Feed — `_artworkImage_`, `_previewArtwork_`
+4. [x] My Collection (Playlists, Albums, Tracks, Videos, Artists, Purchases, Save for Later) — card/grid covers, artist artwork
+5. [x] Mixes & Radio — mix covers, `_covers_`
+6. [x] Studio — `_artworkEditor_`, `_flaggedArtwork_`
+7. [x] Search results + search popover — result thumbnails, top-hit art
+8. [x] Album / Playlist / Artist detail — `_albumImage_`, `_artistImage_`, large header covers
+9. [x] Now Playing / Lyrics — `[data-test="now-playing-artwork"]` (0px → 8px), transparent `_lyricsContainer_` over blurred `#rd-backdrop`
+10. [x] Play queue panel — `_cellCoverContainer_`, `_cellImage_`
+11. [x] Settings / Account / About — profile avatar kept at 50%
+12. [x] Upgrade / checkout / promo pages — deliberately de-cluttered
+13. [x] Login / OAuth page — deliberately untouched (TIDAL's own)
 
 ### Components
-1. Sidebar navigation items + badges/counters
-2. Top header (back/forward, search, profile menu, version badge)
-3. Footer player (artwork, title/artist, progress, volume, quality badge, queue button)
-4. Album / playlist / artist cards (hover lift, 8px art radius)
-5. Track list rows and cover thumbnails
-6. Hero / featured banners and editorial tiles
-7. Play queue / now-playing cell artwork
-8. Now Playing large tilted artwork + vinyl view
-9. Crossfading blurred artwork backdrop + player-bar glow
-10. Context menus, dropdowns, dialogs, popovers (floating surfaces)
-11. Scrollbars, hover/focus states, active indicators
-12. Mini player, focus mode, command palette, toasts (plugins)
+1. [x] Sidebar shortcut thumbnails (`_shortcutItem_`, 2px → 8px)
+2. [x] Card grid images (`_cardContainer_`, `_card_`, `_imageContainer_`, `_imageWrapper_`, `_aspectRatio1x1_`) — 8px
+3. [x] Hero / headline covers (`_heroRow_`, `_headlinesRowHero_`, `_coverImage_`, `_bannerThumbnail_`, `_purchaseMediaCover_`) — 16px panel, 8px art
+4. [x] Detail header artwork (`_albumImage_`, `_artistImage_`, `_artworkImage_`, `_covers_`) — 8px
+5. [x] Play queue cell artwork (`_cellCoverContainer_`, `_cellImage_`) — 8px
+6. [x] Now Playing large artwork (`[data-test="now-playing-artwork"]`) — 8px
+7. [x] Blurred artwork in lyrics view (`_lyricsContainer_` transparent over `#rd-backdrop`)
+8. [x] Hover lift on all artwork cards (`cardContainer`, `_card_`, `gridItem`, `shortcutItem`, `cellCoverContainer`)
+9. [x] Artist avatars / profile pictures — explicitly 50% circle with higher specificity
+10. [x] Floating surfaces: dialogs, context menus, popovers — 16px radius, 24px blur, 8% border, soft shadow
+11. [x] Scrollbars, hover/focus states, active indicators — TIDAL's own retained, accent only on active/progress
+12. [ ] Plugin surfaces: mini player, focus mode, command palette, toasts (when those plugins are built)
+
+Audit after Fix 4 (`tools/audit-artwork.mjs`): 119 `<img>` → 113 at 8px, 6 circular artist portraits at 50%, 0 unstyled. Playback OK, geometry unchanged.

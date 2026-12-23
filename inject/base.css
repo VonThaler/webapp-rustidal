@@ -175,15 +175,52 @@ body button, body a, body input, body time, body span, body p, body div {
   background: transparent !important;
 }
 
-/* Album card hover lift */
-[class*="artworkImage"], [data-test="cell-cover"] {
+/* Artwork coverage: 8px radius on album/playlist/artist/mix art everywhere,
+   circular avatars preserved, subtle hover lift on artwork cards. */
+[class*="artworkImage"], [data-test="cell-cover"],
+[class*="shortcutItem"] img,
+[class*="cardContainer"] img, [class*="_card_"] img,
+[class*="imageContainer"] img, [class*="imageWrapper"] img,
+[class*="aspectRatio1x1"] img,
+[class*="cellCoverContainer"] img, [class*="cellImage"],
+[data-test="now-playing-artwork"], [data-test="cell-cover"] img,
+[class*="albumImage"], [class*="artistImage"], [class*="artistArtwork"],
+[class*="coverImage"], [class*="purchaseMediaCoverImage"],
+[class*="bannerThumbnail"] img, [class*="previewArtwork"] img,
+[class*="_cover_"] img, [class*="_covers_"] img,
+[class*="textAndImageWrapper"] img {
   border-radius: var(--rd-r-art) !important;
 }
-[class*="cardContainer"]:hover [class*="artworkImage"],
-[class*="gridItem"]:hover [class*="artworkImage"],
-[data-test="cell-cover"]:hover img {
+/* Circular artist portraits / avatars stay round (higher specificity than the 8px art rule) */
+html img[class*="_round_"], html [class*="_rounded_"] img,
+html [class*="avatar"] img, html [class*="avatarThumbnail"] img,
+html [class*="profilePicture"] img {
+  border-radius: 50% !important;
+}
+[class*="cardContainer"]:hover img, [class*="_card_"]:hover img,
+[class*="gridItem"]:hover img, [class*="shortcutItem"]:hover img,
+[class*="cellCoverContainer"]:hover img, [class*="artworkImage"]:hover {
   transform: translateY(-2px);
   transition: transform 180ms ease-out;
+}
+
+/* Hero / editorial panels and floating surfaces */
+[class*="_heroRow_"], [class*="_headlinesRowHero_"], [class*="_tile_"],
+[class*="_purchaseMediaCover_"], [class*="_contextCard_"] {
+  border-radius: var(--rd-r-panel) !important;
+  border: 1px solid var(--rd-border) !important;
+  overflow: hidden;
+}
+[class*="_lyricsContainer_"], [class*="_nowPlaying_"] {
+  background: transparent !important; /* #rd-backdrop provides the blurred artwork */
+}
+[role="dialog"], [class*="_dialog_"], [class*="_contextMenu_"], [class*="_popover_"] {
+  background: var(--rd-panel) !important;
+  -webkit-backdrop-filter: blur(var(--rd-blur)) !important;
+  backdrop-filter: blur(var(--rd-blur)) !important;
+  border: 1px solid var(--rd-border) !important;
+  border-radius: var(--rd-r-panel) !important;
+  box-shadow: var(--rd-shadow) !important;
 }
 
 /* Hide TIDAL promo / upsell clutter */
