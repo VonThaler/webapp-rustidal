@@ -1,10 +1,27 @@
-//! Plugins are compiled in but initialised only when their toggle is on.
-//! JS sources are embedded at compile time and evaluated lazily on enable.
+//! Plugin registry. Each sector owns one module/JS file; this file is the
+//! stable integration point written by the orchestrator, not by sector agents.
+
+pub mod api;
+pub mod discord;
+pub mod scrobble;
+pub mod system;
 
 use crate::settings::Settings;
+use crate::state::NowPlaying;
 
+/// Lazily fetched JS for an enabled toggle. `None` means the plugin is
+/// Rust-only or has no DOM layer.
 pub fn plugin_js(name: &str) -> Option<&'static str> {
     match name {
+        "audio_visualiser" | "equaliser" => Some(include_str!("../../inject/plugins/visualiser.js")),
+        "mini_player" | "focus_mode" | "compact_list" | "immersive_lyrics" | "vinyl_disc" => {
+            Some(include_str!("../../inject/plugins/views.js"))
+        }
+        "command_palette" | "shortcut_editor" | "theme_picker" | "copy_actions" | "quality_badge"
+        | "hide_clutter" | "ui_click_sounds" | "scroll_volume" => {
+            Some(include_str!("../../inject/plugins/ui.js"))
+        }
+        "media_keys" => Some(include_str!("../../inject/plugins/media_keys.js")),
         _ => None,
     }
 }
@@ -13,50 +30,44 @@ pub fn theme_css(s: &Settings) -> String {
     if !s.on("theme_override") {
         return String::new();
     }
-    let mut css = String::new();
     match s.theme.as_str() {
-        "oled" => css.push_str(
-            ":root{--rd-bg:#000000;--rd-panel:rgba(255,255,255,0.06);--rd-panel-solid:#0A0A0A;}\n\
-             html,body,#root{background:#000000 !important;}",
-        ),
-        "mono" => css.push_str(
-            ":root{--rd-accent:#E8E8E8;}\n\
-             #rd-glow .rd-glow-layer{filter:blur(48px) grayscale(1) brightness(.6) !important;}\n\
-             #rd-backdrop .rd-backdrop-layer{filter:blur(72px) grayscale(1) brightness(.5) !important;}",
-        ),
-        "cover" => css.push_str(
-            "#rd-backdrop .rd-backdrop-layer.show{opacity:.42 !important;}\n\
-             #rd-glow .rd-glow-layer.show{opacity:.48 !important;}\n\
-             #rd-glow .rd-glow-layer{filter:blur(48px) saturate(1.9) brightness(.85) !important;}",
-        ),
-        "transparent" => css.push_str(
-            "html,body,#root{background:transparent !important;}\n\
-             :root{--rd-panel:rgba(255,255,255,0.06);}",
-        ),
-        "transparent-accent" => css.push_str(
-            "html,body,#root{background:transparent !important;}\n\
-             :root{--rd-panel:rgba(255,255,255,0.06);}\n\
-             #rd-glow::after{background:linear-gradient(to top, color-mix(in srgb, var(--rd-accent) 14%, transparent), transparent 75%) !important;}",
-        ),
-        "custom" => css.push_str(&s.custom_css),
-        _ => {}
+        "oled" => include_str!("../../inject/themes/oled.css").to_string(),
+        "mono" => include_str!("../../inject/themes/mono.css").to_string(),
+        "cover" => include_str!("../../inject/themes/cover.css").to_string(),
+        "transparent" => include_str!("../../inject/themes/transparent.css").to_string(),
+        "transparent-accent" => {
+            let base = include_str!("../../inject/themes/transparent-accent.css");
+            base.replace("__ACCENT__", &s.accent)
+        }
+        "custom" => s.custom_css.clone(),
+        _ => String::new(),
     }
-    css
 }
 
-pub fn on_startup(_app: &tauri::AppHandle, _s: &Settings) {}
-pub fn on_settings_changed(
-    _app: &tauri::AppHandle,
-    _old: &Settings,
-    _new: &Settings,
-    _np: &crate::state::NowPlaying,
-) {
+pub fn on_startup(app: &tauri::AppHandle, s: &Settings) {
+    discord::on_startup(app, s);
+    scrobble::on_startup(app, s);
+    api::on_startup(app, s);
+    system::on_startup(app, s);
 }
-pub fn on_now_playing(
-    _app: &tauri::AppHandle,
-    _s: &Settings,
-    _np: &crate::state::NowPlaying,
-    _is_new_track: bool,
-) {
+
+pub fn on_settings_changed(app: &tauri::AppHandle, old: &Settings, new: &Settings, np: &NowPlaying) {
+    discord::on_settings_changed(app, old, new, np);
+    scrobble::on_settings_changed(app, old, new, np);
+    api::on_settings_changed(app, old, new, np);
+    system::on_settings_changed(app, old, new, np);
 }
-pub fn on_tick(_app: &tauri::AppHandle, _s: &Settings, _np: &crate::state::NowPlaying) {}
+
+pub fn on_now_playing(app: &tauri::AppHandle, s: &Settings, np: &NowPlaying, is_new_track: bool) {
+    discord::on_now_playing(app, s, np, is_new_track);
+    scrobble::on_now_playing(app, s, np, is_new_track);
+    api::on_now_playing(app, s, np, is_new_track);
+    system::on_now_playing(app, s, np, is_new_track);
+}
+
+pub fn on_tick(app: &tauri::AppHandle, s: &Settings, np: &NowPlaying) {
+    discord::on_tick(app, s, np);
+    scrobble::on_tick(app, s, np);
+    api::on_tick(app, s, np);
+    system::on_tick(app, s, np);
+}
