@@ -53,3 +53,18 @@ Audit (`tools/audit-artwork.mjs`): 119 `<img>` on Home; radii currently 8px×16,
 12. [ ] Plugin surfaces: mini player, focus mode, command palette, toasts (when those plugins are built)
 
 Audit after Fix 4 (`tools/audit-artwork.mjs`): 119 `<img>` → 113 at 8px, 6 circular artist portraits at 50%, 0 unstyled. Playback OK, geometry unchanged.
+
+## Sector wave
+- [ ] A — Secure foundation: `src/secret.rs`, `src/settings.rs`, `src/state.rs`
+- [ ] B — Plugin runtime: `src/plugins/mod.rs`
+- [ ] C — Discord RPC: `src/plugins/discord.rs`
+- [ ] D — Scrobbling: `src/plugins/scrobble.rs`
+- [ ] E — Local API + OBS overlay: `src/plugins/api.rs`, `inject/overlay.html`
+- [ ] F — System integration: `src/plugins/system.rs`
+- [ ] G — Themes + visual system: `inject/base.css`, `inject/themes/*.css`
+- [ ] H — Player views + visualiser: `inject/plugins/views.js`, `inject/plugins/visualiser.js`
+- [ ] I — UI toolkit: `inject/plugins/ui.js`
+- [ ] J — QA + docs: `README.md`, `TODO.md`, `docs/**`, `tools/**`
+- [ ] Judge — review against design/efficiency/security guidelines, run the feature matrix, append failures to `ISSUES.md`
+
+Subagent sectors A–J must be verified **serially** (one report at a time: `cargo build` + that sector's test gate) before any commit; parallel agents never touch the git index. Sector J prepared `README.md`, `docs/testing.md`, `docs/rust-guidelines-audit.md` and `tools/acceptance.mjs`; the full live regression is deferred until the parallel app changes settle (see `docs/testing.md`).
