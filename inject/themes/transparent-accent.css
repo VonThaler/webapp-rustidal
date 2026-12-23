@@ -1,1 +1,38 @@
-/* Transparent theme with accent __ACCENT__ (sector G). Placeholder. */
+/* Transparent theme with an accent-tinted glow (sector G).
+   __ACCENT__ is replaced with Settings.accent by plugins::theme_css().
+   Loaded after base.css; only documented --rd-* tokens are redefined. */
+:root {
+  --rd-bg: transparent;
+  --rd-panel: rgba(20, 20, 20, 0.66);
+  --rd-panel-solid: #141414; /* opaque fallback without backdrop blur */
+  --rd-border: rgba(255, 255, 255, 0.12);
+  --rd-text: rgba(255, 255, 255, 0.96);
+  --rd-text-dim: rgba(255, 255, 255, 0.72);
+}
+
+html, body, #root { background: transparent !important; }
+
+/* Slightly stronger scrim than plain transparent: the accent glow adds light. */
+[data-test="main"], [class*="_mainContainer_"], [class*="_scrollSlot_"] {
+  background: rgba(10, 10, 10, 0.66) !important;
+}
+
+/* Accent-tinted glow under the artwork glow: a gradient to transparent fades
+   the accent without needing to know its colour format. */
+#rd-glow::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 160px;
+  background: linear-gradient(to top, __ACCENT__, transparent 75%);
+  opacity: 0.16; pointer-events: none;
+}
+
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  :root { --rd-panel: #141414; }
+  [data-test="main"], [class*="_mainContainer_"], [class*="_scrollSlot_"] {
+    background: #0E0E0E !important;
+  }
+  #rd-glow::before { opacity: 0.08; }
+}
+
+#rd-glow::after {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.10), rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0));
+}

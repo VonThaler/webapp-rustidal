@@ -1,4 +1,33 @@
-/* rustidal base design system — one typeface, three sizes, two weights, 8px grid */
+/* rustidal base design system
+   Tokens: one typeface, three sizes (12/14/24), two weights (400/600), 8px grid,
+   16px panels / 10px buttons / 8px artwork, 1px borders at 8% white,
+   160-190ms ease-out, reduced motion respected, solid fallback without blur.
+
+   Plugin class contract (shared with sectors H and I)
+   --------------------------------------------------
+   Plugins style their surfaces through these classes; markup stays in the plugin.
+   .rd-palette         Command palette floating surface. Contains a .rd-field and
+                       option rows; the selected row is [aria-selected="true"] or
+                       .is-active (accent text on a 6% white fill).
+   .rd-backdrop-panel  Modal scrim placed behind floating layers.
+   .rd-panel           Static panel surface (16px radius, 16px padding, no shadow).
+   .rd-field           Text/search input, 32px high; focus border uses the accent.
+   .rd-btn             Neutral button, 32px high. Active state via .is-active or
+                       [aria-pressed="true"] (accent text + border).
+   .rd-chip            Compact filter/status pill, 24px high. Active via .is-active,
+                       [aria-pressed="true"] or [aria-selected="true"].
+   .rd-toast           Transient bottom-centre notification.
+   .rd-mini            Compact floating player card.
+   .rd-focus           Immersive focus-mode layer (kept below the 32px title bar).
+   .rd-vinyl           Vinyl disc; artwork goes in a direct <img>, add .is-playing
+                       to spin.
+   .rd-lyric-line      One lyric line; .rd-lyric-active marks the current line
+                       (full text colour + 600 weight, never the accent).
+   .rd-visualiser      Playback bars or canvas; .is-paused / [data-paused="true"]
+                       drops the accent and flattens the bars.
+   Rules: the accent only marks active, progress or playing states; panels are
+   white 6% + 24px blur with a 1px 8% border; soft shadows only on floating
+   layers; everything else uses --rd-text / --rd-text-dim. */
 :root {
   --rd-bg: #0A0A0A;
   --rd-panel: rgba(255, 255, 255, 0.06);
@@ -20,6 +49,230 @@
   --rd-font: "Segoe UI Variable", "Segoe UI", sans-serif;
   --rd-shadow: 0 12px 40px rgba(0, 0, 0, 0.48); /* floating layers only */
 }
+
+/* ===== Plugin class contract =====
+   Shared surfaces for sectors H/I (see the header comment for the contract).
+   Accent is only used for active / progress / playing states. */
+
+/* Panels: white 6% + 24px blur, 1px border at 8% white. Soft shadow only on
+   floating layers (palette, toast, mini player). */
+.rd-panel,
+.rd-palette,
+.rd-toast,
+.rd-mini {
+  background: var(--rd-panel);
+  -webkit-backdrop-filter: blur(var(--rd-blur));
+  backdrop-filter: blur(var(--rd-blur));
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-r-panel);
+  color: var(--rd-text);
+}
+.rd-palette,
+.rd-toast,
+.rd-mini {
+  box-shadow: var(--rd-shadow);
+}
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  .rd-panel, .rd-palette, .rd-toast, .rd-mini { background: var(--rd-panel-solid); }
+}
+
+.rd-panel { padding: 16px; }
+
+/* Command palette: floating above content, below the 32px in-app title bar. */
+.rd-palette {
+  position: fixed; z-index: 9999;
+  top: 64px; left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(60vh, 480px);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 8px;
+  font-size: var(--rd-fs-2);
+  overflow: hidden;
+}
+.rd-palette .rd-field { width: 100%; }
+.rd-palette ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.rd-palette li,
+.rd-palette [role="option"] {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 32px; padding: 4px 8px;
+  border-radius: var(--rd-r-btn);
+  color: var(--rd-text-dim);
+  font-size: var(--rd-fs-2);
+  cursor: default;
+}
+.rd-palette li.is-active,
+.rd-palette [role="option"][aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--rd-accent);
+}
+.rd-palette kbd {
+  margin-left: auto; padding: 0 4px; min-width: 16px; height: 16px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--rd-border); border-radius: var(--rd-r-art);
+  color: var(--rd-text-dim); font-size: var(--rd-fs-1);
+}
+
+/* Modal scrim behind floating layers (distinct from the artwork #rd-backdrop). */
+.rd-backdrop-panel {
+  position: fixed; inset: 0; z-index: 9998;
+  background: rgba(10, 10, 10, 0.56);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+@supports not ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  .rd-backdrop-panel { background: rgba(10, 10, 10, 0.72); }
+}
+
+/* Text / search field */
+.rd-field {
+  height: 32px; padding: 0 8px;
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-r-btn);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--rd-text);
+  font-family: inherit; font-size: var(--rd-fs-2); font-weight: 400;
+  outline: none;
+  transition: background-color var(--rd-t-fast), border-color var(--rd-t-fast);
+}
+.rd-field::placeholder { color: var(--rd-text-dim); }
+.rd-field:hover { background: rgba(255, 255, 255, 0.06); }
+.rd-field:focus { border-color: var(--rd-accent); background: rgba(255, 255, 255, 0.06); }
+
+/* Buttons */
+.rd-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 32px; padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--rd-r-btn);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--rd-text);
+  font-family: inherit; font-size: var(--rd-fs-1); font-weight: 600; line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--rd-t-fast), color var(--rd-t-fast), border-color var(--rd-t-fast);
+}
+.rd-btn:hover { background: rgba(255, 255, 255, 0.10); }
+.rd-btn:active { background: rgba(255, 255, 255, 0.14); }
+.rd-btn:disabled, .rd-btn[aria-disabled="true"] { opacity: 0.48; cursor: default; }
+.rd-btn.is-active, .rd-btn[aria-pressed="true"] {
+  color: var(--rd-accent);
+  border-color: var(--rd-accent);
+}
+
+/* Chips */
+.rd-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 8px;
+  border: 1px solid var(--rd-border);
+  border-radius: var(--rd-r-btn);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--rd-text-dim);
+  font-size: var(--rd-fs-1); font-weight: 600; white-space: nowrap;
+  transition: background-color var(--rd-t-fast), color var(--rd-t-fast), border-color var(--rd-t-fast);
+}
+.rd-chip.is-active, .rd-chip[aria-pressed="true"], .rd-chip[aria-selected="true"] {
+  border-color: var(--rd-accent);
+  color: var(--rd-accent);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Keyboard focus ring for plugin controls (fields mark focus with the border) */
+.rd-btn:focus-visible, .rd-chip:focus-visible,
+.rd-palette li:focus-visible, .rd-palette [role="option"]:focus-visible {
+  outline: 1px solid var(--rd-accent);
+  outline-offset: 2px;
+}
+
+/* Toast: transient, bottom-centre, above the 80px player bar */
+.rd-toast {
+  position: fixed; left: 50%; bottom: 104px; z-index: 9997;
+  transform: translateX(-50%);
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 8px 16px;
+  font-size: var(--rd-fs-1);
+  animation: rd-toast-in var(--rd-t-med) ease-out;
+}
+@keyframes rd-toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Mini player card: the plugin positions it, this is the surface + internals */
+.rd-mini {
+  z-index: 1000;
+  display: flex; align-items: center; gap: 8px;
+  min-width: 240px; padding: 8px;
+  font-size: var(--rd-fs-2);
+}
+.rd-mini img { width: 40px; height: 40px; border-radius: var(--rd-r-art); object-fit: cover; }
+.rd-mini .rd-btn { height: 24px; padding: 0 8px; }
+
+/* Focus mode: immersive layer below the title bar so window controls stay usable */
+.rd-focus {
+  position: fixed; inset: 0; z-index: 990;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 24px; padding: 48px 24px;
+  background: rgba(10, 10, 10, 0.55);
+  -webkit-backdrop-filter: blur(var(--rd-blur));
+  backdrop-filter: blur(var(--rd-blur));
+  color: var(--rd-text); text-align: center;
+}
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  .rd-focus { background: var(--rd-panel-solid); }
+}
+
+/* Vinyl disc: put the artwork in a direct <img>, add .is-playing to spin */
+.rd-vinyl {
+  position: relative; width: 240px; max-width: 60vw; aspect-ratio: 1;
+  border-radius: 50%; overflow: hidden;
+  background: repeating-radial-gradient(circle at center, #0C0C0C 0 2px, #161616 2px 4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.rd-vinyl > img {
+  position: absolute; inset: 32%;
+  border-radius: 50%; object-fit: cover;
+}
+.rd-vinyl::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: #0A0A0A;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.rd-vinyl.is-playing { animation: rd-spin 24s linear infinite; }
+@keyframes rd-spin { to { transform: rotate(360deg); } }
+
+/* Lyrics: quiet lines, the current line is brighter and heavier. Long-form
+   text never takes the accent; accent stays on controls and progress. */
+.rd-lyric-line {
+  max-width: 640px; padding: 4px 8px;
+  border-radius: var(--rd-r-art);
+  color: var(--rd-text-dim);
+  font-size: var(--rd-fs-2); font-weight: 400; line-height: 1.5;
+  text-align: center;
+  transition: color var(--rd-t-fast);
+}
+.rd-lyric-line:hover { color: var(--rd-text); }
+.rd-lyric-active { color: var(--rd-text); font-weight: 600; }
+
+/* Visualiser: accent only while playing; paused goes neutral and flat */
+.rd-visualiser {
+  display: flex; align-items: flex-end; justify-content: center; gap: 2px;
+  height: 48px; width: 100%;
+  color: var(--rd-accent);
+}
+.rd-visualiser > *:not(canvas) {
+  width: 3px; min-width: 2px; height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+  transition: transform var(--rd-t-fast), opacity var(--rd-t-fast);
+}
+.rd-visualiser canvas { flex: 1 1 auto; width: 100%; height: 100%; }
+.rd-visualiser.is-paused, .rd-visualiser[data-paused="true"] { color: var(--rd-text-dim); }
+.rd-visualiser.is-paused > *:not(canvas),
+.rd-visualiser[data-paused="true"] > *:not(canvas) {
+  transform: scaleY(0.12);
+}
+.rd-visualiser.is-paused canvas, .rd-visualiser[data-paused="true"] canvas { opacity: 0.48; }
 
 html, body, #root {
   background: var(--rd-bg) !important;
@@ -355,7 +608,9 @@ html.rd-perf *, html.rd-perf *::before, html.rd-perf *::after {
 html.rd-perf #sidebar, html.rd-perf [data-test="main-layout-sidebar-wrapper"],
 html.rd-perf #mainHeader, html.rd-perf [data-test="main-layout-header"],
 html.rd-perf #footerPlayer, html.rd-perf [data-test="footer-player"],
-html.rd-perf .rd-floating {
+html.rd-perf .rd-floating,
+html.rd-perf .rd-panel, html.rd-perf .rd-palette, html.rd-perf .rd-toast,
+html.rd-perf .rd-mini, html.rd-perf .rd-focus, html.rd-perf .rd-backdrop-panel {
   background: var(--rd-panel-solid) !important;
 }
 html.rd-perf #rd-glow, html.rd-perf #rd-backdrop { display: none !important; }

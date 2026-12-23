@@ -1,1 +1,15 @@
-/* OLED black theme (sector G). Placeholder. */
+/* OLED theme (sector G): true #000 background, same panel/border system.
+   Loaded after base.css by plugins::theme_css(); only documented --rd-* tokens
+   are redefined, everything else stays on the base design system. */
+:root {
+  --rd-bg: #000;
+  /* Opaque fallback for panels when backdrop blur is unavailable: near-black
+     reads as a panel on OLED without turning the screen grey. */
+  --rd-panel-solid: #0A0A0A;
+}
+
+/* Keep the player-bar fade black instead of the base #0A0A0A so OLED shows no
+   faint band above the footer player. */
+#rd-glow::after {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.20), rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0));
+}

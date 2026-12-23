@@ -1,1 +1,23 @@
-/* Monochrome theme (sector G). Placeholder. */
+/* Monochrome theme (sector G): greyscale accent + artwork filters.
+   Loaded after base.css by plugins::theme_css(); only documented --rd-* tokens
+   are touched. core.js sets --rd-accent inline, so the token override needs
+   !important to win. */
+:root {
+  --rd-accent: #BDBDBD !important;
+}
+
+/* Artwork goes greyscale; keep the base radii/hover behaviour intact. */
+[class*="artworkImage"], [data-test="cell-cover"],
+[class*="albumImage"], [class*="artistImage"], [class*="coverImage"],
+[class*="cardContainer"] img, [class*="imageContainer"] img,
+[class*="shortcutItem"] img, [class*="cellCoverContainer"] img {
+  filter: grayscale(1);
+}
+
+/* Backdrop/glow layers keep their blur (a bare grayscale() would remove it). */
+#rd-backdrop .rd-backdrop-layer {
+  filter: grayscale(1) blur(72px) brightness(0.55);
+}
+#rd-glow .rd-glow-layer {
+  filter: grayscale(1) blur(48px) brightness(0.75);
+}

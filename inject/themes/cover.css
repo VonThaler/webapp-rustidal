@@ -1,1 +1,17 @@
-/* Cover-art colour theme (sector G). Placeholder. */
+/* Cover-art colour theme (sector G): the artwork drives a stronger backdrop
+   and player glow while the dark scrim keeps text readable.
+   Loaded after base.css by plugins::theme_css(). */
+#rd-backdrop .rd-backdrop-layer {
+  filter: blur(72px) saturate(1.8) brightness(0.45);
+}
+#rd-backdrop .rd-backdrop-layer.show { opacity: 0.34; }
+
+#rd-glow .rd-glow-layer {
+  filter: blur(40px) saturate(2) brightness(0.7);
+}
+#rd-glow .rd-glow-layer.show { opacity: 0.5; }
+
+/* Stronger dark fade under the richer glow so the player bar stays legible. */
+#rd-glow::after {
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.30), rgba(10, 10, 10, 0.68) 45%, rgba(10, 10, 10, 0));
+}

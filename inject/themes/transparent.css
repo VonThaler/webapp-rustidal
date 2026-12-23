@@ -1,1 +1,33 @@
-/* Transparent theme (sector G). Placeholder. */
+/* Transparent theme (sector G): transparent app background for the transparent
+   window. Panels become dark glass and the content area keeps a dark scrim so
+   body text stays readable on any wallpaper.
+   Loaded after base.css by plugins::theme_css(); only documented --rd-* tokens
+   are redefined. */
+:root {
+  --rd-bg: transparent;
+  --rd-panel: rgba(20, 20, 20, 0.62);
+  --rd-panel-solid: #141414; /* opaque fallback without backdrop blur */
+  --rd-border: rgba(255, 255, 255, 0.12);
+  --rd-text: rgba(255, 255, 255, 0.96);
+  --rd-text-dim: rgba(255, 255, 255, 0.72);
+}
+
+html, body, #root { background: transparent !important; }
+
+/* Content scrim: 62% black over the wallpaper. Worst case (white wallpaper)
+   composites to #616161, keeping main text above 4.5:1. */
+[data-test="main"], [class*="_mainContainer_"], [class*="_scrollSlot_"] {
+  background: rgba(10, 10, 10, 0.62) !important;
+}
+
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  :root { --rd-panel: #141414; }
+  [data-test="main"], [class*="_mainContainer_"], [class*="_scrollSlot_"] {
+    background: #0E0E0E !important;
+  }
+}
+
+/* Softer dark fade above the player bar; the glass panels carry readability. */
+#rd-glow::after {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.10), rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0));
+}
