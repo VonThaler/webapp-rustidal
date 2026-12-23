@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "debug-tauri": {
+      "commit": "559ac26bcb634d97503f90fa5d53f1da959d9c8b",
+      "computedHash": "6923fc97b9daca11de467f73f11cee10e7bd60048c5f1c98c37387d03adaea19",
+      "skillPath": "skills/debug-tauri/SKILL.md",
+      "source": "8beeeaaat/tauri-plugin-debug-tools",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "commit": "cf40f6eb937e8ec9212250622e95d59b276f6802",
+      "computedHash": "049631f8f56e3cab50f24a50e0f05aaa2ba8f0181e68e15b4566dad0e5c03883",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "performance": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c",
+      "skillPath": "skills/performance/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "tauri-v2": {
+      "commit": "35e7f7deae689e12b94f9c242b8f59efe0f66476",
+      "computedHash": "785f2858f21d8d6757c136dded755da9ebb16d292391defcb7171e445c03e77d",
+      "skillPath": ".claude/skills/tauri-v2/SKILL.md",
+      "source": "nodnarbnitram/claude-code-extensions",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "8b5fb8cac306bca82d2842e99231f3ff561955ef",
+      "computedHash": "1fe420a2f39603711026ddd37c2adb38675be03c77f8ec8afc249ad492413d04",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
