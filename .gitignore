@@ -2,3 +2,4 @@
 /gen
 *.log
 /.agents
+/docs
