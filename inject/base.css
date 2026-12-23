@@ -87,14 +87,14 @@ body button, body a, body input, body time, body span, body p, body div {
   }
 }
 
-/* Collapsible sidebar with generous space */
+/* Collapsible sidebar: TIDAL owns the open/close animation. Do NOT add a
+   width/transform transition here — animating width forces a full-app style
+   and layout recalculation on every frame (see sidebar profile in TODO.md). */
 #sidebar, [data-test="main-layout-sidebar-wrapper"] {
   border-right: 1px solid var(--rd-border) !important;
-  transition: width var(--rd-t-med), transform var(--rd-t-med);
 }
 #sidebar [class*="navigationItem"], #sidebar a, #sidebar button {
   border-radius: var(--rd-r-btn) !important;
-  transition: background-color var(--rd-t-fast), color var(--rd-t-fast), transform var(--rd-t-fast);
   color: var(--rd-text-dim) !important;
 }
 #sidebar [class*="navigationItem"]:hover, #sidebar a:hover, #sidebar button:hover {

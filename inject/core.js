@@ -49,9 +49,12 @@
           return click('[data-test="previous"]') || click('#footerPlayer button[aria-label="Previous"]');
         case 'mute':
           return click('[data-test="volume"]') || click('#footerPlayer button[aria-label="Volume"]');
-        case 'toggleSidebar':
-          return click('[data-test="sidebar-collapse"]') || click('[data-test="sidebar-expand"]') ||
-                 click('#sidebar button[aria-label="Collapse sidebar"]') || click('#sidebar button[aria-label="Expand sidebar"]');
+        case 'toggleSidebar': {
+          var sb = q('#sidebar');
+          var collapsed = sb && sb.getBoundingClientRect().width < 120;
+          return click(collapsed ? '[data-test="sidebar-expand"]' : '[data-test="sidebar-collapse"]') ||
+                 click(collapsed ? '#sidebar button[aria-label="Expand sidebar"]' : '#sidebar button[aria-label="Collapse sidebar"]');
+        }
         case 'nowPlaying':
           return click('[data-test="player-details-toggle-now-playing"]');
         case 'seek': {
@@ -140,18 +143,31 @@
   };
 
   // Base promo clutter hiding (never touches login/authorization pages)
-  function hidePromo() {
-    var nodes = document.querySelectorAll('a, button');
-    for (var i = 0; i < nodes.length; i++) {
-      var t = (nodes[i].textContent || '').trim();
-      if (t === 'Get started' || t === 'Download TIDAL' || t === 'Purchase now' || t === 'Start free trial') {
-        var p = nodes[i].parentElement;
-        if (p && !p.hasAttribute('rd-promo')) {
-          p.setAttribute('rd-promo', '1');
-          p.classList.add('rd-hide-promo');
-        }
+  var PROMO_TEXT = { 'Get started': 1, 'Download TIDAL': 1, 'Purchase now': 1, 'Start free trial': 1 };
+  function markPromo(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (PROMO_TEXT[(node.textContent || '').trim()]) {
+      var p = node.parentElement;
+      if (p && !p.hasAttribute('rd-promo')) {
+        p.setAttribute('rd-promo', '1');
+        p.classList.add('rd-hide-promo');
       }
     }
+    var children = node.querySelectorAll ? node.querySelectorAll('a, button') : null;
+    if (children) for (var i = 0; i < children.length; i++) markPromoLeaf(children[i]);
+  }
+  function markPromoLeaf(el) {
+    if (PROMO_TEXT[(el.textContent || '').trim()]) {
+      var p = el.parentElement;
+      if (p && !p.hasAttribute('rd-promo')) {
+        p.setAttribute('rd-promo', '1');
+        p.classList.add('rd-hide-promo');
+      }
+    }
+  }
+  function hidePromo(root) {
+    var nodes = (root || document).querySelectorAll('a, button');
+    for (var i = 0; i < nodes.length; i++) markPromoLeaf(nodes[i]);
   }
 
   RD.sync = function () {
@@ -221,8 +237,20 @@
       RD.tick();
       setInterval(RD.tick, 1000);
       // Light DOM mutation observer for promo hiding + visual refresh
-      var mo = new MutationObserver(function () { hidePromo(); });
+      var promoQueued = false;
+      var mo = new MutationObserver(function (records) {
+        if (window.__RD_DISABLE_PROMO_OBSERVER || promoQueued) return;
+        promoQueued = true;
+        requestAnimationFrame(function () {
+          promoQueued = false;
+          for (var i = 0; i < records.length; i++) {
+            var added = records[i].addedNodes;
+            for (var j = 0; j < added.length; j++) markPromo(added[j]);
+          }
+        });
+      });
       mo.observe(document.body, { childList: true, subtree: true });
+      RD.promoObserver = mo;
     }).catch(function (e) { console.warn('[rustidal] init', e); });
   }
 
