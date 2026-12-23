@@ -165,6 +165,17 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Fill empty secret fields from `other` so importing a redacted export
+    /// cannot blank credentials that are already stored.
+    pub fn preserve_secrets_from(&mut self, other: &Self) {
+        macro_rules! keep {
+            ($($field:ident),* $(,)?) => {
+                $(if self.$field.is_empty() { self.$field = other.$field.clone(); })*
+            };
+        }
+        keep!(api_token, lastfm_api_secret, lastfm_session_key, listenbrainz_token);
+    }
+
     pub fn on(&self, key: &str) -> bool {
         self.toggles.get(key).copied().unwrap_or(false)
     }

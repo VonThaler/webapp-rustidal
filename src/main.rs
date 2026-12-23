@@ -21,7 +21,8 @@ fn rd_base_css() -> &'static str {
 fn rd_state(rt: tauri::State<'_, Shared>) -> serde_json::Value {
     let r = state::lock(rt.inner());
     let needs_ticks = ["scrobble_lastfm", "scrobble_listenbrainz", "listening_stats",
-        "local_now_playing_api", "stream_overlay", "auto_pause_tracks", "immersive_lyrics"]
+        "local_now_playing_api", "stream_overlay", "auto_pause_tracks", "immersive_lyrics",
+        "discord_rich_presence", "sleep_timer"]
         .iter().any(|k| r.settings.on(k));
     serde_json::json!({
         "settings": r.settings.redacted(),
@@ -39,38 +40,38 @@ fn rd_plugin_js(name: String) -> Option<String> {
 #[tauri::command]
 fn rd_now_playing(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, data: NowPlaying) {
     let is_new = {
-        let mut r = rt.lock().unwrap();
+        let mut r = state::lock(rt.inner());
         let is_new = r.last_track_id != data.track_id || !data.playing && r.now_playing.playing;
         r.last_track_id = data.track_id.clone();
         r.now_playing = data.clone();
         is_new
     };
-    let s = rt.lock().unwrap().settings.clone();
+    let s = state::lock(rt.inner()).settings.clone();
     plugins::on_now_playing(&app, &s, &data, is_new);
 }
 
 #[tauri::command]
 fn rd_tick(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, position: f64, playing: bool) {
     {
-        let mut r = rt.lock().unwrap();
+        let mut r = state::lock(rt.inner());
         r.now_playing.position = position;
         r.now_playing.playing = playing;
     }
-    let snap = rt.lock().unwrap().now_playing.clone();
-    let s = rt.lock().unwrap().settings.clone();
+    let snap = state::lock(rt.inner()).now_playing.clone();
+    let s = state::lock(rt.inner()).settings.clone();
     plugins::on_tick(&app, &s, &snap);
 }
 
 #[tauri::command]
 fn rd_set_toggle(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: String, value: bool) {
     let (old, new) = {
-        let mut r = rt.lock().unwrap();
+        let mut r = state::lock(rt.inner());
         let old = r.settings.clone();
         r.settings.toggles.insert(key, value);
         r.settings.save(&app);
         (old, r.settings.clone())
     };
-    let np = rt.lock().unwrap().now_playing.clone();
+    let np = state::lock(rt.inner()).now_playing.clone();
     plugins::on_settings_changed(&app, &old, &new, &np);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.eval("window.__RD && window.__RD.sync()");
@@ -80,7 +81,7 @@ fn rd_set_toggle(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Strin
 #[tauri::command]
 fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: String, value: serde_json::Value) {
     let (old, new) = {
-        let mut r = rt.lock().unwrap();
+        let mut r = state::lock(rt.inner());
         let old = r.settings.clone();
         macro_rules! set_field {
             ($field:ident) => {
@@ -111,7 +112,7 @@ fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Stri
         r.settings.save(&app);
         (old, r.settings.clone())
     };
-    let np = rt.lock().unwrap().now_playing.clone();
+    let np = state::lock(rt.inner()).now_playing.clone();
     plugins::on_settings_changed(&app, &old, &new, &np);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.eval("window.__RD && window.__RD.sync()");
@@ -126,10 +127,11 @@ fn rd_export_settings(rt: tauri::State<'_, Shared>) -> String {
 
 #[tauri::command]
 fn rd_import_settings(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, json: String) -> Result<(), String> {
-    let imported: Settings = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let mut imported: Settings = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     let (old, new) = {
-        let mut r = rt.lock().unwrap();
+        let mut r = state::lock(rt.inner());
         let old = r.settings.clone();
+        imported.preserve_secrets_from(&old);
         r.settings = imported;
         for k in settings::TOGGLE_KEYS {
             r.settings.toggles.entry((*k).to_string()).or_insert(false);
@@ -137,7 +139,7 @@ fn rd_import_settings(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, json:
         r.settings.save(&app);
         (old, r.settings.clone())
     };
-    let np = rt.lock().unwrap().now_playing.clone();
+    let np = state::lock(rt.inner()).now_playing.clone();
     plugins::on_settings_changed(&app, &old, &new, &np);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.eval("window.__RD && window.__RD.sync()");
@@ -147,7 +149,7 @@ fn rd_import_settings(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, json:
 
 #[tauri::command]
 fn rd_stats(rt: tauri::State<'_, Shared>) -> serde_json::Value {
-    let r = rt.lock().unwrap();
+    let r = state::lock(rt.inner());
     serde_json::json!({ "entries": &r.stats, "count": r.stats.len() })
 }
 
