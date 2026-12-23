@@ -19,12 +19,13 @@ fn rd_base_css() -> &'static str {
 
 #[tauri::command]
 fn rd_state(rt: tauri::State<'_, Shared>) -> serde_json::Value {
-    let r = rt.lock().unwrap();
+    let r = state::lock(rt.inner());
     let needs_ticks = ["scrobble_lastfm", "scrobble_listenbrainz", "listening_stats",
         "local_now_playing_api", "stream_overlay", "auto_pause_tracks", "immersive_lyrics"]
         .iter().any(|k| r.settings.on(k));
     serde_json::json!({
-        "settings": r.settings,
+        "settings": r.settings.redacted(),
+        "secret_flags": r.settings.secret_flags(),
         "theme_css": plugins::theme_css(&r.settings),
         "needsProgressTicks": needs_ticks,
     })
@@ -119,7 +120,8 @@ fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Stri
 
 #[tauri::command]
 fn rd_export_settings(rt: tauri::State<'_, Shared>) -> String {
-    serde_json::to_string_pretty(&rt.lock().unwrap().settings).unwrap_or_default()
+    let settings = state::lock(rt.inner()).settings.redacted();
+    serde_json::to_string_pretty(&settings).unwrap_or_default()
 }
 
 #[tauri::command]

@@ -1,6 +1,6 @@
 use crate::settings::Settings;
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, AppHandle};
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -38,6 +38,13 @@ pub struct StatsEntry {
 }
 
 pub type Shared = Arc<Mutex<Runtime>>;
+
+/// Lock the runtime mutex, recovering instead of panicking if another thread
+/// panicked while holding it (poisoned mutex). Command paths must not unwind
+/// just because a previous command failed.
+pub fn lock(rt: &Shared) -> MutexGuard<'_, Runtime> {
+    rt.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 pub fn stats_path(app: &AppHandle) -> std::path::PathBuf {
     app.path()
