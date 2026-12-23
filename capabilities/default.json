@@ -18,6 +18,7 @@
     "allow-rd-export-settings",
     "allow-rd-import-settings",
     "allow-rd-stats",
-    "allow-rd-window-alpha"
+    "allow-rd-window-alpha",
+    "allow-rd-window-control"
   ]
 }

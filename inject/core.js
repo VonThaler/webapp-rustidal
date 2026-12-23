@@ -81,6 +81,26 @@
     },
   };
 
+  // In-app title bar (native decorations are removed so it matches the window).
+  function titlebar() {
+    if (!document.body || document.getElementById('rd-titlebar')) return;
+    var bar = document.createElement('header');
+    bar.id = 'rd-titlebar';
+    bar.setAttribute('data-tauri-drag-region', '');
+    bar.innerHTML =
+      '<span class="rd-titlebar-name">rustidal</span>' +
+      '<div class="rd-titlebar-controls">' +
+      '<button type="button" data-rd-win="minimize" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>' +
+      '<button type="button" data-rd-win="maximizeToggle" aria-label="Maximize"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>' +
+      '<button type="button" data-rd-win="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '</div>';
+    document.body.appendChild(bar);
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-rd-win]');
+      if (b) RD.invoke('rd_window_control', { cmd: b.getAttribute('data-rd-win') }).catch(function () {});
+    });
+  }
+
   // Layer setup: crossfading blurred artwork background + player bar glow
   function layers() {
     if (!document.body || document.getElementById('rd-backdrop')) return;
@@ -286,6 +306,7 @@
   };
 
   function ready() {
+    titlebar();
     RD.sync().then(function () {
       RD.tick();
       setInterval(function () { if (!RD.hidden) RD.tick(); }, 1000);

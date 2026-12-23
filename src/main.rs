@@ -145,6 +145,28 @@ fn rd_stats(rt: tauri::State<'_, Shared>) -> serde_json::Value {
 }
 
 #[tauri::command]
+fn rd_window_control(app: tauri::AppHandle, cmd: String) {
+    if let Some(win) = app.get_webview_window("main") {
+        match cmd.as_str() {
+            "minimize" => {
+                let _ = win.minimize();
+            }
+            "maximize" | "maximizeToggle" => {
+                if win.is_maximized().unwrap_or(false) {
+                    let _ = win.unmaximize();
+                } else {
+                    let _ = win.maximize();
+                }
+            }
+            "close" => {
+                let _ = win.close();
+            }
+            _ => {}
+        }
+    }
+}
+
+#[tauri::command]
 fn rd_window_alpha(app: tauri::AppHandle, alpha: u8) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_background_color(Some(tauri::window::Color(10, 10, 10, alpha)));
@@ -168,6 +190,7 @@ fn main() {
                 .title("rustidal")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(800.0, 560.0)
+                .decorations(false)
                 .transparent(true)
                 .background_color(tauri::window::Color(10, 10, 10, 255))
                 .initialization_script(include_str!("../inject/core.js"))
@@ -203,6 +226,7 @@ fn main() {
             rd_import_settings,
             rd_stats,
             rd_window_alpha,
+            rd_window_control,
         ])
         .run(tauri::generate_context!())
         .expect("error while running rustidal");

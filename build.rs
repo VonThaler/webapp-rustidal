@@ -13,6 +13,7 @@ fn main() {
                 "rd_import_settings",
                 "rd_stats",
                 "rd_window_alpha",
+                "rd_window_control",
             ]),
         ),
     )

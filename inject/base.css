@@ -111,6 +111,42 @@ body button, body a, body input, body time, body span, body p, body div {
    --miniPlayerClearance / --headerHeight / 100dvh math remain consistent.
    IMPORTANT: never set position on [class*="playerContent"]: it uses
    display:contents to feed its children directly into #footerPlayer's grid. */
+/* 32px in-app title bar replaces the native Windows caption (decorations off).
+   Higher specificity than TIDAL's :root so its 100svh layout math uses 32px. */
+html:root { --os-title-bar-height: 32px; }
+#rd-titlebar {
+  position: fixed; top: 0; left: 0; right: 0; height: 32px; z-index: 10000;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px 0 16px;
+  background: var(--rd-panel) !important;
+  -webkit-backdrop-filter: blur(var(--rd-blur)) !important;
+  backdrop-filter: blur(var(--rd-blur)) !important;
+  border-bottom: 1px solid var(--rd-border);
+  color: var(--rd-text-dim);
+  font-size: var(--rd-fs-1); font-weight: 400;
+  user-select: none;
+}
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  #rd-titlebar { background: var(--rd-panel-solid) !important; }
+}
+.rd-titlebar-controls { display: flex; align-items: center; gap: 8px; }
+.rd-titlebar-controls button {
+  width: 32px; height: 24px; display: grid; place-items: center;
+  background: transparent; border: 1px solid transparent;
+  border-radius: var(--rd-r-btn); color: var(--rd-text-dim);
+  transition: background-color var(--rd-t-fast), color var(--rd-t-fast);
+}
+.rd-titlebar-controls button:hover { background: rgba(255,255,255,0.06); color: var(--rd-text); }
+.rd-titlebar-controls svg {
+  width: 12px; height: 12px; stroke: currentColor; fill: none;
+  stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+/* Shift TIDAL's app root below the in-app title bar and shrink it to fit. */
+#wimp { margin-top: var(--os-title-bar-height) !important; height: calc(100dvh - var(--os-title-bar-height)) !important; }
+.has-footer-player, [class*="_mainContainer_"], [class*="_containerRow_"],
+[data-test="main-layout-sidebar-wrapper"] { height: 100% !important; }
+#mainHeader, [data-test="main-layout-header"] { top: var(--os-title-bar-height) !important; }
+
 :root {
   --miniPlayerHeight: 80px;
   /* Match the player bar height exactly so TIDAL's bottom spacer is fully
