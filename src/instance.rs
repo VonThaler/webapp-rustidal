@@ -36,8 +36,8 @@ mod imp {
                 focus_existing();
                 false
             } else {
-                // Held for the process lifetime; the OS releases it on exit.
-                std::mem::forget(handle);
+                // Intentionally never closed: the handle lives for the process
+                // lifetime and the OS releases the mutex on exit.
                 true
             }
         }
