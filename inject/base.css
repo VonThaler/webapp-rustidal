@@ -66,7 +66,8 @@ body button, body a, body input, body time, body span, body p, body div {
 .rd-glow-layer.show { opacity: 0.32; }
 #rd-glow::after {
   content: ""; position: absolute; inset: 0;
-  background: linear-gradient(to top, rgba(10,10,10,0.28), rgba(10,10,10,0.92));
+  /* Soft fade to transparent — no hard dark band above the player bar */
+  background: linear-gradient(to top, rgba(10,10,10,0.20), rgba(10,10,10,0.55) 45%, rgba(10,10,10,0));
 }
 
 /* Panels: white 6% + 24px blur, 1px border at 8% white */
@@ -112,7 +113,9 @@ body button, body a, body input, body time, body span, body p, body div {
    display:contents to feed its children directly into #footerPlayer's grid. */
 :root {
   --miniPlayerHeight: 80px;
-  --miniPlayerClearance: calc(80px + 24px);
+  /* Match the player bar height exactly so TIDAL's bottom spacer is fully
+     covered by the player and no empty transparent strip shows above it. */
+  --miniPlayerClearance: 80px;
   --frosted-glass-nav-blur: blur(24px);
   --frosted-glass-floating-surface: rgba(255, 255, 255, 0.06);
 }
