@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-export-settings"
+description = "Enables the rd_export_settings command without any pre-configured scope."
+commands.allow = ["rd_export_settings"]
+
+[[permission]]
+identifier = "deny-rd-export-settings"
+description = "Denies the rd_export_settings command without any pre-configured scope."
+commands.deny = ["rd_export_settings"]

@@ -1,0 +1,23 @@
+{
+  "identifier": "default",
+  "description": "rustidal injected-script IPC permissions (TIDAL origin only)",
+  "windows": ["main"],
+  "local": false,
+  "remote": {
+    "urls": ["https://tidal.com/*", "https://listen.tidal.com/*"]
+  },
+  "permissions": [
+    "core:default",
+    "allow-rd-base-css",
+    "allow-rd-state",
+    "allow-rd-plugin-js",
+    "allow-rd-now-playing",
+    "allow-rd-tick",
+    "allow-rd-set-toggle",
+    "allow-rd-set-setting",
+    "allow-rd-export-settings",
+    "allow-rd-import-settings",
+    "allow-rd-stats",
+    "allow-rd-window-alpha"
+  ]
+}

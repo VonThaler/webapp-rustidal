@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-import-settings"
+description = "Enables the rd_import_settings command without any pre-configured scope."
+commands.allow = ["rd_import_settings"]
+
+[[permission]]
+identifier = "deny-rd-import-settings"
+description = "Denies the rd_import_settings command without any pre-configured scope."
+commands.deny = ["rd_import_settings"]

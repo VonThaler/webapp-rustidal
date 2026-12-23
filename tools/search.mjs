@@ -1,0 +1,18 @@
+const q = process.argv[2] || 'Blinding Lights The Weeknd';
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const t = targets.find(x => x.type === 'page');
+const ws = new WebSocket(t.webSocketDebuggerUrl);
+await new Promise(res => ws.onopen = res);
+let id = 0;
+const p = new Map();
+ws.onmessage = m => { const msg = JSON.parse(m.data); if (msg.id && p.has(msg.id)) { p.get(msg.id)(msg.result); p.delete(msg.id); } };
+const send = (method, params = {}) => new Promise(res => { const i = ++id; p.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Runtime.evaluate', { expression: `(() => { const i=document.querySelector('input[type=search]'); i.focus(); return !!i; })()` });
+await send('Input.insertText', { text: q });
+await new Promise(r => setTimeout(r, 800));
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await new Promise(r => setTimeout(r, 3000));
+const r = await send('Runtime.evaluate', { expression: 'location.href + " | " + document.body.innerText.slice(0,600)', returnByValue: true });
+console.log(r.result.value);
+ws.close();

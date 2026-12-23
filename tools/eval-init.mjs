@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+const init = '(function(){ window.__RD_BASE_CSS = ' + JSON.stringify(fs.readFileSync('inject/base.css', 'utf8')) + '; ' + fs.readFileSync('inject/core.js', 'utf8') + ' })();';
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const t = targets.find(x => x.type === 'page');
+const ws = new WebSocket(t.webSocketDebuggerUrl);
+await new Promise(res => ws.onopen = res);
+let id = 0;
+const p = new Map();
+ws.onmessage = m => { const msg = JSON.parse(m.data); if (msg.id && p.has(msg.id)) { p.get(msg.id)(msg.result); p.delete(msg.id); } };
+const send = (method, params = {}) => new Promise(res => { const i = ++id; p.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+const r = await send('Runtime.evaluate', { expression: init, returnByValue: true });
+console.log('EXCEPTION', JSON.stringify(r.exceptionDetails, null, 2).slice(0, 800));
+console.log('RESULT', r.result?.value, 'RD?', (await send('Runtime.evaluate', { expression: '!!window.__RD', returnByValue: true })).result.value);
+ws.close();

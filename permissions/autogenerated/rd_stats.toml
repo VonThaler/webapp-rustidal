@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-stats"
+description = "Enables the rd_stats command without any pre-configured scope."
+commands.allow = ["rd_stats"]
+
+[[permission]]
+identifier = "deny-rd-stats"
+description = "Denies the rd_stats command without any pre-configured scope."
+commands.deny = ["rd_stats"]

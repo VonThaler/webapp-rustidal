@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-set-setting"
+description = "Enables the rd_set_setting command without any pre-configured scope."
+commands.allow = ["rd_set_setting"]
+
+[[permission]]
+identifier = "deny-rd-set-setting"
+description = "Denies the rd_set_setting command without any pre-configured scope."
+commands.deny = ["rd_set_setting"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-state"
+description = "Enables the rd_state command without any pre-configured scope."
+commands.allow = ["rd_state"]
+
+[[permission]]
+identifier = "deny-rd-state"
+description = "Denies the rd_state command without any pre-configured scope."
+commands.deny = ["rd_state"]

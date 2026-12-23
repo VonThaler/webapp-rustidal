@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-plugin-js"
+description = "Enables the rd_plugin_js command without any pre-configured scope."
+commands.allow = ["rd_plugin_js"]
+
+[[permission]]
+identifier = "deny-rd-plugin-js"
+description = "Denies the rd_plugin_js command without any pre-configured scope."
+commands.deny = ["rd_plugin_js"]

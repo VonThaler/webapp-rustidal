@@ -1,0 +1,194 @@
+mod plugins;
+mod settings;
+mod state;
+
+use settings::Settings;
+use state::{NowPlaying, Runtime, Shared};
+use std::sync::{Arc, Mutex};
+use tauri::{Manager, WebviewWindowBuilder};
+
+#[tauri::command]
+fn rd_base_css() -> &'static str {
+    include_str!("../inject/base.css")
+}
+
+#[tauri::command]
+fn rd_state(rt: tauri::State<'_, Shared>) -> serde_json::Value {
+    let r = rt.lock().unwrap();
+    let needs_ticks = ["scrobble_lastfm", "scrobble_listenbrainz", "listening_stats",
+        "local_now_playing_api", "stream_overlay", "auto_pause_tracks", "immersive_lyrics"]
+        .iter().any(|k| r.settings.on(k));
+    serde_json::json!({
+        "settings": r.settings,
+        "theme_css": plugins::theme_css(&r.settings),
+        "needsProgressTicks": needs_ticks,
+    })
+}
+
+#[tauri::command]
+fn rd_plugin_js(name: String) -> Option<String> {
+    plugins::plugin_js(&name).map(|s| s.to_string())
+}
+
+#[tauri::command]
+fn rd_now_playing(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, data: NowPlaying) {
+    let is_new = {
+        let mut r = rt.lock().unwrap();
+        let is_new = r.last_track_id != data.track_id || !data.playing && r.now_playing.playing;
+        r.last_track_id = data.track_id.clone();
+        r.now_playing = data.clone();
+        is_new
+    };
+    let s = rt.lock().unwrap().settings.clone();
+    plugins::on_now_playing(&app, &s, &data, is_new);
+}
+
+#[tauri::command]
+fn rd_tick(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, position: f64, playing: bool) {
+    {
+        let mut r = rt.lock().unwrap();
+        r.now_playing.position = position;
+        r.now_playing.playing = playing;
+    }
+    let snap = rt.lock().unwrap().now_playing.clone();
+    let s = rt.lock().unwrap().settings.clone();
+    plugins::on_tick(&app, &s, &snap);
+}
+
+#[tauri::command]
+fn rd_set_toggle(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: String, value: bool) {
+    let (old, new) = {
+        let mut r = rt.lock().unwrap();
+        let old = r.settings.clone();
+        r.settings.toggles.insert(key, value);
+        r.settings.save(&app);
+        (old, r.settings.clone())
+    };
+    let np = rt.lock().unwrap().now_playing.clone();
+    plugins::on_settings_changed(&app, &old, &new, &np);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.eval("window.__RD && window.__RD.sync()");
+    }
+}
+
+#[tauri::command]
+fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: String, value: serde_json::Value) {
+    let (old, new) = {
+        let mut r = rt.lock().unwrap();
+        let old = r.settings.clone();
+        macro_rules! set_field {
+            ($field:ident) => {
+                match serde_json::from_value(value.clone()) {
+                    Ok(v) => r.settings.$field = v,
+                    Err(_) => return,
+                }
+            };
+        }
+        match key.as_str() {
+            "theme" => set_field!(theme),
+            "accent" => set_field!(accent),
+            "custom_css" => set_field!(custom_css),
+            "sleep_minutes" => set_field!(sleep_minutes),
+            "auto_pause_tracks" => set_field!(auto_pause_tracks),
+            "api_port" => set_field!(api_port),
+            "api_token" => set_field!(api_token),
+            "lastfm_api_key" => set_field!(lastfm_api_key),
+            "lastfm_api_secret" => set_field!(lastfm_api_secret),
+            "lastfm_session_key" => set_field!(lastfm_session_key),
+            "listenbrainz_token" => set_field!(listenbrainz_token),
+            "discord_client_id" => set_field!(discord_client_id),
+            "shortcut_bindings" => set_field!(shortcut_bindings),
+            "hidden_sidebar_items" => set_field!(hidden_sidebar_items),
+            "hidden_home_sections" => set_field!(hidden_home_sections),
+            _ => return,
+        }
+        r.settings.save(&app);
+        (old, r.settings.clone())
+    };
+    let np = rt.lock().unwrap().now_playing.clone();
+    plugins::on_settings_changed(&app, &old, &new, &np);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.eval("window.__RD && window.__RD.sync()");
+    }
+}
+
+#[tauri::command]
+fn rd_export_settings(rt: tauri::State<'_, Shared>) -> String {
+    serde_json::to_string_pretty(&rt.lock().unwrap().settings).unwrap_or_default()
+}
+
+#[tauri::command]
+fn rd_import_settings(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, json: String) -> Result<(), String> {
+    let imported: Settings = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let (old, new) = {
+        let mut r = rt.lock().unwrap();
+        let old = r.settings.clone();
+        r.settings = imported;
+        for k in settings::TOGGLE_KEYS {
+            r.settings.toggles.entry((*k).to_string()).or_insert(false);
+        }
+        r.settings.save(&app);
+        (old, r.settings.clone())
+    };
+    let np = rt.lock().unwrap().now_playing.clone();
+    plugins::on_settings_changed(&app, &old, &new, &np);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.eval("window.__RD && window.__RD.sync()");
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn rd_stats(rt: tauri::State<'_, Shared>) -> serde_json::Value {
+    let r = rt.lock().unwrap();
+    serde_json::json!({ "entries": &r.stats, "count": r.stats.len() })
+}
+
+#[tauri::command]
+fn rd_window_alpha(app: tauri::AppHandle, alpha: u8) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_background_color(Some(tauri::window::Color(10, 10, 10, alpha)));
+    }
+}
+
+fn main() {
+    if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
+        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+    }
+    tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let mut runtime = Runtime::default();
+            runtime.settings = Settings::load(&handle);
+            state::load_stats(&handle, &mut runtime);
+            let settings = runtime.settings.clone();
+            app.manage(Arc::new(Mutex::new(runtime)));
+
+            let win = WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External("https://listen.tidal.com".parse()?))
+                .title("rustidal")
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(800.0, 560.0)
+                .transparent(true)
+                .background_color(tauri::window::Color(10, 10, 10, 255))
+                .initialization_script(include_str!("../inject/core.js"))
+                .build()?;
+            let _ = win;
+            plugins::on_startup(&handle, &settings);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            rd_base_css,
+            rd_state,
+            rd_plugin_js,
+            rd_now_playing,
+            rd_tick,
+            rd_set_toggle,
+            rd_set_setting,
+            rd_export_settings,
+            rd_import_settings,
+            rd_stats,
+            rd_window_alpha,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running rustidal");
+}

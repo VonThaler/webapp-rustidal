@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-now-playing"
+description = "Enables the rd_now_playing command without any pre-configured scope."
+commands.allow = ["rd_now_playing"]
+
+[[permission]]
+identifier = "deny-rd-now-playing"
+description = "Denies the rd_now_playing command without any pre-configured scope."
+commands.deny = ["rd_now_playing"]

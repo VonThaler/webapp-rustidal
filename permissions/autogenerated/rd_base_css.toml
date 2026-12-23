@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-base-css"
+description = "Enables the rd_base_css command without any pre-configured scope."
+commands.allow = ["rd_base_css"]
+
+[[permission]]
+identifier = "deny-rd-base-css"
+description = "Denies the rd_base_css command without any pre-configured scope."
+commands.deny = ["rd_base_css"]

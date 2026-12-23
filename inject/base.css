@@ -1,0 +1,234 @@
+/* rustidal base design system — one typeface, three sizes, two weights, 8px grid */
+:root {
+  --rd-bg: #0A0A0A;
+  --rd-panel: rgba(255, 255, 255, 0.06);
+  --rd-panel-solid: #141414;
+  --rd-border: rgba(255, 255, 255, 0.08);
+  --rd-text: rgba(255, 255, 255, 0.92);
+  --rd-text-dim: rgba(255, 255, 255, 0.64);
+  --rd-accent: #5CE1E6;           /* active states + progress only */
+  --rd-blur: 24px;
+  --rd-space: 8px;
+  --rd-r-panel: 16px;
+  --rd-r-btn: 10px;
+  --rd-r-art: 8px;
+  --rd-t-fast: 160ms ease-out;
+  --rd-t-med: 190ms ease-out;
+  --rd-fs-1: 12px;
+  --rd-fs-2: 14px;
+  --rd-fs-3: 24px;
+  --rd-font: "Segoe UI Variable", "Segoe UI", sans-serif;
+  --rd-shadow: 0 12px 40px rgba(0, 0, 0, 0.48); /* floating layers only */
+}
+
+html, body, #root {
+  background: var(--rd-bg) !important;
+  color: var(--rd-text) !important;
+  font-family: var(--rd-font) !important;
+  font-size: var(--rd-fs-2) !important;
+  font-weight: 400 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One typeface, 3 sizes, 2 weights across the reskinned surface */
+body *:not(svg):not(path) {
+  font-family: var(--rd-font) !important;
+}
+body button, body a, body input, body time, body span, body p, body div {
+  letter-spacing: 0;
+}
+
+/* Crossfading blurred artwork background (art-derived colour, no second UI accent) */
+#rd-backdrop {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  opacity: 0; transition: opacity var(--rd-t-med);
+}
+#rd-backdrop.on { opacity: 1; }
+.rd-backdrop-layer {
+  position: absolute; inset: -96px; background-size: cover; background-position: center;
+  filter: blur(72px) saturate(1.15) brightness(0.55);
+  opacity: 0; transition: opacity 200ms ease-out;
+}
+.rd-backdrop-layer.show { opacity: 0.22; }
+
+/* Cover-art colour glow behind the player bar */
+#rd-glow {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 160px; z-index: 998;
+  pointer-events: none; overflow: hidden; opacity: 0;
+}
+#rd-glow.on { opacity: 1; }
+.rd-glow-layer {
+  position: absolute; left: -10%; right: -10%; bottom: -120px; height: 240px;
+  background-size: cover; background-position: center center;
+  filter: blur(48px) saturate(1.5) brightness(0.75);
+  opacity: 0; transition: opacity 200ms ease-out;
+}
+.rd-glow-layer.show { opacity: 0.32; }
+#rd-glow::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(10,10,10,0.28), rgba(10,10,10,0.92));
+}
+
+/* Panels: white 6% + 24px blur, 1px border at 8% white */
+#sidebar, [data-test="main-layout-sidebar-wrapper"],
+#mainHeader, [data-test="main-layout-header"],
+#footerPlayer, [data-test="footer-player"] {
+  background: var(--rd-panel) !important;
+  -webkit-backdrop-filter: blur(var(--rd-blur)) !important;
+  backdrop-filter: blur(var(--rd-blur)) !important;
+  border-color: var(--rd-border) !important;
+  box-shadow: none !important;
+}
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  #sidebar, [data-test="main-layout-sidebar-wrapper"],
+  #mainHeader, [data-test="main-layout-header"],
+  #footerPlayer, [data-test="footer-player"] {
+    background: var(--rd-panel-solid) !important;
+  }
+}
+
+/* Collapsible sidebar with generous space */
+#sidebar, [data-test="main-layout-sidebar-wrapper"] {
+  border-right: 1px solid var(--rd-border) !important;
+  transition: width var(--rd-t-med), transform var(--rd-t-med);
+}
+#sidebar [class*="navigationItem"], #sidebar a, #sidebar button {
+  border-radius: var(--rd-r-btn) !important;
+  transition: background-color var(--rd-t-fast), color var(--rd-t-fast), transform var(--rd-t-fast);
+  color: var(--rd-text-dim) !important;
+}
+#sidebar [class*="navigationItem"]:hover, #sidebar a:hover, #sidebar button:hover {
+  background: rgba(255,255,255,0.06) !important;
+  color: var(--rd-text) !important;
+}
+#sidebar [aria-current="page"], #sidebar [class*="active"], #sidebar [class*="selected"] {
+  color: var(--rd-accent) !important;
+  background: rgba(255,255,255,0.06) !important;
+}
+
+/* Slim header & player bar — stay inside TIDAL's own layout variables so
+   --miniPlayerClearance / --headerHeight / 100dvh math remain consistent.
+   IMPORTANT: never set position on [class*="playerContent"]: it uses
+   display:contents to feed its children directly into #footerPlayer's grid. */
+:root {
+  --miniPlayerHeight: 80px;
+  --miniPlayerClearance: calc(80px + 24px);
+  --frosted-glass-nav-blur: blur(24px);
+  --frosted-glass-floating-surface: rgba(255, 255, 255, 0.06);
+}
+#mainHeader, [data-test="main-layout-header"] {
+  border-bottom: 1px solid var(--rd-border) !important;
+}
+#footerPlayer, [data-test="footer-player"] {
+  height: var(--miniPlayerHeight) !important;
+  min-height: var(--miniPlayerHeight) !important;
+  padding: 8px 24px !important;
+  border-top: 1px solid var(--rd-border) !important;
+}
+#footerPlayer [class*="artworkContainer"], #footerPlayer [class*="artwork"] {
+  border-radius: var(--rd-r-art) !important;
+}
+#footerPlayer [class*="artworkImage"], #footerPlayer img {
+  border-radius: var(--rd-r-art) !important;
+}
+#footerPlayer [data-test="footer-track-title"], #footerPlayer [class*="titleContainer"] > a > span {
+  font-size: var(--rd-fs-2) !important;
+  font-weight: 600 !important;
+  color: var(--rd-text) !important;
+}
+#footerPlayer [data-test="footer-artist-name"], #footerPlayer [class*="artistRow"] a {
+  font-size: var(--rd-fs-1) !important;
+  font-weight: 400 !important;
+  color: var(--rd-text-dim) !important;
+}
+#footerPlayer time, #footerPlayer [class*="scrubberTime"] {
+  font-size: var(--rd-fs-1) !important;
+  color: var(--rd-text-dim) !important;
+}
+
+/* Accent used only for active states and progress */
+#progressBar [class*="range"], #progressBar [class*="indicator"],
+[data-test="progress-indicator"], [class*="fillingBlock"][class*="range"] {
+  background: var(--rd-accent) !important;
+}
+#progressBar [class*="knob"] {
+  background: var(--rd-accent) !important;
+  opacity: 0; transition: opacity var(--rd-t-fast);
+}
+#progressBar:hover [class*="knob"] { opacity: 1; }
+#footerPlayer button[aria-pressed="true"], #footerPlayer [class*="activeButton"],
+#footerPlayer [role="switch"][aria-checked="true"] {
+  color: var(--rd-accent) !important;
+}
+#footerPlayer button, #mainHeader button {
+  border-radius: var(--rd-r-btn) !important;
+  color: var(--rd-text-dim) !important;
+  transition: color var(--rd-t-fast), background-color var(--rd-t-fast), transform var(--rd-t-fast);
+}
+#footerPlayer button:hover, #mainHeader button:hover {
+  color: var(--rd-text) !important;
+  background: rgba(255,255,255,0.06) !important;
+}
+
+/* Main content stays transparent; TIDAL keeps its own spacing/layout variables */
+[data-test="main"], [class*="_mainContainer_"], [class*="_scrollSlot_"] {
+  background: transparent !important;
+}
+
+/* Album card hover lift */
+[class*="artworkImage"], [data-test="cell-cover"] {
+  border-radius: var(--rd-r-art) !important;
+}
+[class*="cardContainer"]:hover [class*="artworkImage"],
+[class*="gridItem"]:hover [class*="artworkImage"],
+[data-test="cell-cover"]:hover img {
+  transform: translateY(-2px);
+  transition: transform 180ms ease-out;
+}
+
+/* Hide TIDAL promo / upsell clutter */
+.rd-hide-promo, [class*="promoBanner"], [class*="upsell"],
+[data-test="header-upgrade-button"], [data-test="upgrade-banner"] {
+  display: none !important;
+}
+
+/* Floating palette / popover surfaces: panel radius + soft shadow only on floating layers */
+.rd-floating {
+  background: var(--rd-panel) !important;
+  -webkit-backdrop-filter: blur(var(--rd-blur)) !important;
+  backdrop-filter: blur(var(--rd-blur)) !important;
+  border: 1px solid var(--rd-border) !important;
+  border-radius: var(--rd-r-panel) !important;
+  box-shadow: var(--rd-shadow) !important;
+  color: var(--rd-text);
+  font-size: var(--rd-fs-2);
+}
+@supports not ((backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px))) {
+  .rd-floating { background: var(--rd-panel-solid) !important; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Performance mode: no blur, animations, transitions, filters */
+html.rd-perf *, html.rd-perf *::before, html.rd-perf *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+html.rd-perf #sidebar, html.rd-perf [data-test="main-layout-sidebar-wrapper"],
+html.rd-perf #mainHeader, html.rd-perf [data-test="main-layout-header"],
+html.rd-perf #footerPlayer, html.rd-perf [data-test="footer-player"],
+html.rd-perf .rd-floating {
+  background: var(--rd-panel-solid) !important;
+}
+html.rd-perf #rd-glow, html.rd-perf #rd-backdrop { display: none !important; }
