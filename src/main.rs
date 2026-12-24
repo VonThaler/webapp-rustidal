@@ -122,7 +122,12 @@ fn rd_set_toggle(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Strin
 }
 
 #[tauri::command]
-fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: String, value: serde_json::Value) {
+fn rd_set_setting(
+    app: tauri::AppHandle,
+    rt: tauri::State<'_, Shared>,
+    key: String,
+    value: serde_json::Value,
+) -> Result<(), String> {
     let (old, new) = {
         let mut r = state::lock(rt.inner());
         let old = r.settings.clone();
@@ -130,27 +135,45 @@ fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Stri
             ($field:ident) => {
                 match serde_json::from_value(value.clone()) {
                     Ok(v) => r.settings.$field = v,
-                    Err(_) => return,
+                    Err(e) => return Err(format!("invalid value for {key}: {e}")),
                 }
             };
         }
         match key.as_str() {
-            "theme" => set_field!(theme),
-            "accent" => set_field!(accent),
+            "theme" => {
+                let t: String = serde_json::from_value(value.clone())
+                    .map_err(|e| format!("invalid theme: {e}"))?;
+                if !["default", "oled", "mono", "cover", "transparent", "transparent-accent", "custom"]
+                    .contains(&t.as_str())
+                {
+                    return Err(format!("unknown theme: {t}"));
+                }
+                r.settings.theme = t;
+            }
+            "accent" => {
+                let a: String = serde_json::from_value(value.clone())
+                    .map_err(|e| format!("invalid accent: {e}"))?;
+                if !settings::valid_accent(&a) {
+                    return Err("accent must be a #RGB or #RRGGBB hex colour".into());
+                }
+                r.settings.accent = a;
+            }
             "custom_css" => set_field!(custom_css),
             "sleep_minutes" => set_field!(sleep_minutes),
             "auto_pause_tracks" => set_field!(auto_pause_tracks),
             "api_port" => set_field!(api_port),
-            "api_token" => set_field!(api_token),
             "lastfm_api_key" => set_field!(lastfm_api_key),
-            "lastfm_api_secret" => set_field!(lastfm_api_secret),
-            "lastfm_session_key" => set_field!(lastfm_session_key),
-            "listenbrainz_token" => set_field!(listenbrainz_token),
             "discord_client_id" => set_field!(discord_client_id),
             "shortcut_bindings" => set_field!(shortcut_bindings),
             "hidden_sidebar_items" => set_field!(hidden_sidebar_items),
             "hidden_home_sections" => set_field!(hidden_home_sections),
-            _ => return,
+            "api_token" | "lastfm_api_secret" | "lastfm_session_key" | "listenbrainz_token" => {
+                let s: String = serde_json::from_value(value.clone())
+                    .map_err(|e| format!("invalid secret: {e}"))?;
+                let secrets = Settings::set_secret(&app, &key, s)?;
+                secrets.apply_to(&mut r.settings);
+            }
+            _ => return Err(format!("unknown setting: {key}")),
         }
         r.settings.save(&app);
         (old, r.settings.clone())
@@ -160,12 +183,13 @@ fn rd_set_setting(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, key: Stri
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.eval("window.__RD && window.__RD.sync()");
     }
+    Ok(())
 }
 
 #[tauri::command]
-fn rd_export_settings(rt: tauri::State<'_, Shared>) -> String {
+fn rd_export_settings(rt: tauri::State<'_, Shared>) -> Result<String, String> {
     let settings = state::lock(rt.inner()).settings.redacted();
-    serde_json::to_string_pretty(&settings).unwrap_or_default()
+    serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -226,6 +250,10 @@ fn rd_window_alpha(app: tauri::AppHandle, alpha: u8) {
 }
 
 fn open_external(url: &str) {
+    let lower = url.to_ascii_lowercase();
+    if !lower.starts_with("https://") && !lower.starts_with("http://") && !lower.starts_with("mailto:") {
+        return;
+    }
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     let target: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
     let verb: Vec<u16> = "open\0".encode_utf16().collect();
@@ -241,9 +269,18 @@ fn open_external(url: &str) {
     }
 }
 
+/// Only HTTPS TIDAL origins stay in the app webview.
 fn is_tidal(url: &tauri::Url) -> bool {
+    if url.scheme() != "https" {
+        return false;
+    }
     let host = url.host_str().unwrap_or("");
-    host == "tidal.com" || host.ends_with(".tidal.com") || host == "listen.tidal.com"
+    host == "tidal.com" || host.ends_with(".tidal.com")
+}
+
+/// Only safe schemes are handed to the OS shell.
+fn external_allowed(url: &tauri::Url) -> bool {
+    matches!(url.scheme().to_ascii_lowercase().as_str(), "https" | "http" | "mailto")
 }
 
 fn skip_leading_comments(mut s: &str) -> &str {
@@ -293,15 +330,19 @@ fn main() {
                     if is_tidal(url) {
                         true
                     } else {
-                        // External links (e.g. Last.fm OAuth) open in the system browser.
-                        open_external(url.as_str());
+                        if external_allowed(&url) {
+                            // External links (e.g. Last.fm OAuth) open in the system browser.
+                            open_external(url.as_str());
+                        }
                         false
                     }
                 })
                 .on_new_window(|url, _features| {
                     // TIDAL's Last.fm Connect calls window.open(); WebView2 blocks popups
-                    // by default, so hand external popups to the system browser.
-                    open_external(url.as_str());
+                    // by default, so hand safe external popups to the system browser.
+                    if external_allowed(&url) {
+                        open_external(url.as_str());
+                    }
                     tauri::webview::NewWindowResponse::Deny
                 })
                 .build()?;
@@ -341,4 +382,28 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running rustidal");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tidal_origin_requires_https() {
+        assert!(is_tidal(&"https://listen.tidal.com/".parse().unwrap()));
+        assert!(is_tidal(&"https://tidal.com/".parse().unwrap()));
+        assert!(!is_tidal(&"http://listen.tidal.com/".parse().unwrap()));
+        assert!(!is_tidal(&"https://evil-tidal.com/".parse().unwrap()));
+        assert!(!is_tidal(&"https://tidal.com.evil.test/".parse().unwrap()));
+    }
+
+    #[test]
+    fn external_schemes_allowlist() {
+        assert!(external_allowed(&"https://www.last.fm/api/auth".parse().unwrap()));
+        assert!(external_allowed(&"http://example.com/".parse().unwrap()));
+        assert!(external_allowed(&"mailto:test@example.com".parse().unwrap()));
+        assert!(!external_allowed(&"file:///C:/Windows/System32/cmd.exe".parse().unwrap()));
+        assert!(!external_allowed(&"javascript:alert(1)".parse().unwrap()));
+        assert!(!external_allowed(&"cmd://evil".parse().unwrap()));
+    }
 }

@@ -83,7 +83,7 @@ impl Secrets {
         }
     }
 
-    fn apply_to(&self, settings: &mut Settings) {
+    pub fn apply_to(&self, settings: &mut Settings) {
         settings.api_token = self.api_token.clone();
         settings.lastfm_api_secret = self.lastfm_api_secret.clone();
         settings.lastfm_session_key = self.lastfm_session_key.clone();
@@ -162,6 +162,13 @@ impl Default for Settings {
             hidden_home_sections: Vec::new(),
         }
     }
+}
+
+/// Only #RGB / #RRGGBB hex colours are accepted; prevents CSS injection via
+/// the accent setting (which is substituted into generated stylesheets).
+pub fn valid_accent(value: &str) -> bool {
+    let hex = value.strip_prefix('#').unwrap_or(value);
+    (hex.len() == 3 || hex.len() == 6) && hex.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 impl Settings {
@@ -253,6 +260,45 @@ impl Settings {
         }
     }
 
+    /// Explicitly set or clear one secret in the DPAPI file and return the
+    /// resulting secret set so the in-memory runtime stays in sync with disk.
+    pub fn set_secret(app: &tauri::AppHandle, field: &str, value: String) -> Result<Secrets, String> {
+        let path = Self::secrets_path(app);
+        let mut secrets = secret::read_private::<Secrets>(&path).unwrap_or_default();
+        match field {
+            "api_token" => secrets.api_token = value,
+            "lastfm_api_secret" => secrets.lastfm_api_secret = value,
+            "lastfm_session_key" => secrets.lastfm_session_key = value,
+            "listenbrainz_token" => secrets.listenbrainz_token = value,
+            _ => return Err(format!("unknown secret field: {field}")),
+        }
+        secret::write_private(&path, &secrets).map_err(|e| e.to_string())?;
+        Ok(secrets)
+    }
+
+    /// Generate a non-empty local API token if none is configured yet.
+    pub fn ensure_api_token(&mut self, app: &tauri::AppHandle) -> Result<(), String> {
+        if !self.api_token.is_empty() {
+            return Ok(());
+        }
+        use std::hash::Hasher;
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        h.write_u128(nanos);
+        h.write_u32(std::process::id());
+        let a = h.finish();
+        h.write_u64(a ^ 0x9e37_79b9_7f4a_7c15);
+        let b = h.finish();
+        let token = format!("{a:016x}{b:016x}");
+        let secrets = Self::set_secret(app, "api_token", token.clone())?;
+        secrets.apply_to(self);
+        Ok(())
+    }
+
     /// Clone with every sensitive field blanked, safe for IPC and export.
     pub fn redacted(&self) -> Self {
         let mut s = self.clone();
@@ -293,6 +339,15 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn accent_validation_rejects_css_injection() {
+        assert!(valid_accent("#5CE1E6"));
+        assert!(valid_accent("#fff"));
+        assert!(!valid_accent("red"));
+        assert!(!valid_accent("#5CE1E6; } body { display: none; } /*"));
+        assert!(!valid_accent("#12345"));
+    }
+
     fn redacted_blanks_only_secrets() {
         let s = with_secrets();
         let r = s.redacted();
