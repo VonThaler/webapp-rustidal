@@ -13,14 +13,18 @@
 use crate::settings::Settings;
 use crate::state::NowPlaying;
 use serde_json::{json, Value};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+#[cfg(windows)]
+mod win {
+use super::*;
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::os::windows::io::AsRawHandle;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 use windows_sys::Win32::System::Pipes::PeekNamedPipe;
-
 const OP_HANDSHAKE: u32 = 0;
 const OP_FRAME: u32 = 1;
 const OP_CLOSE: u32 = 2;
@@ -591,6 +595,23 @@ pub fn on_tick(_app: &tauri::AppHandle, s: &Settings, np: &NowPlaying) {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+
+}
+#[cfg(windows)]
+pub use win::{on_startup,on_settings_changed,on_now_playing,on_tick};
+
+#[cfg(not(windows))]
+pub fn on_startup(_app: &tauri::AppHandle, _s: &Settings) {}
+
+#[cfg(not(windows))]
+pub fn on_settings_changed(_app: &tauri::AppHandle, _old: &Settings, _new: &Settings, _np: &NowPlaying) {}
+
+#[cfg(not(windows))]
+pub fn on_now_playing(_app: &tauri::AppHandle, _s: &Settings, _np: &NowPlaying, _is_new: bool) {}
+
+#[cfg(not(windows))]
+pub fn on_tick(_app: &tauri::AppHandle, _s: &Settings, _np: &NowPlaying) {}
 
 #[cfg(test)]
 mod tests {
