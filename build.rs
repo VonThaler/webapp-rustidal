@@ -5,6 +5,7 @@ fn main() {
                 "rd_base_css",
                 "rd_state",
                 "rd_plugin_js",
+                "rd_load_plugin",
                 "rd_now_playing",
                 "rd_tick",
                 "rd_set_toggle",

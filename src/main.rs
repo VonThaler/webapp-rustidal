@@ -37,6 +37,49 @@ fn rd_plugin_js(name: String) -> Option<String> {
     plugins::plugin_js(&name).map(|s| s.to_string())
 }
 
+/// Evaluate a plugin's JS in the WebView via ExecuteScript (bypasses TIDAL's
+/// CSP `script-src`, which forbids unsafe-eval). Returns true if JS was run.
+#[tauri::command]
+fn rd_load_plugin(app: tauri::AppHandle, name: String) -> Result<bool, String> {
+    let Some(src) = plugins::plugin_js(&name) else {
+        return Ok(false);
+    };
+    let Some(win) = app.get_webview_window("main") else {
+        return Err("main window not found".into());
+    };
+    let name_json = serde_json::to_string(&name).map_err(|e| e.to_string())?;
+    // Plugin sources come in two shapes: `return (function(RD){...})(RD);`
+    // or `(function(RD){...})(RD);`. Strip leading comments first: a
+    // multi-line comment between `return` and its expression triggers JS
+    // automatic semicolon insertion and makes the factory return undefined.
+    let body = skip_leading_comments(src);
+    let normalized = if body.starts_with("return") {
+        body.to_string()
+    } else {
+        format!("return {}", body)
+    };
+    // Keep real newlines: plugin sources contain // comments that would
+    // swallow the rest of a single-line wrapper.
+    let script = format!(
+        "(function(){{\n\
+         var RD=window.__RD; if(!RD){{return;}}\n\
+         try{{\n\
+           RD.__beginPlugin({name});\n\
+           var api=(function(RD,window,document){{\n\
+             {src}\n\
+           }})(RD.__currentFacade,window,document);\n\
+           RD.__endPlugin({name},api,null);\n\
+         }}catch(e){{\n\
+           RD.__endPlugin({name},null,String(e));\n\
+         }}\n\
+         }})();",
+        name = name_json,
+        src = normalized,
+    );
+    win.eval(script).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 #[tauri::command]
 fn rd_now_playing(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, data: NowPlaying) {
     let is_new = {
@@ -203,6 +246,25 @@ fn is_tidal(url: &tauri::Url) -> bool {
     host == "tidal.com" || host.ends_with(".tidal.com") || host == "listen.tidal.com"
 }
 
+fn skip_leading_comments(mut s: &str) -> &str {
+    loop {
+        s = s.trim_start();
+        if let Some(rest) = s.strip_prefix("/*") {
+            if let Some(end) = rest.find("*/") {
+                s = &rest[end + 2..];
+                continue;
+            }
+        }
+        if let Some(rest) = s.strip_prefix("//") {
+            if let Some(end) = rest.find('\n') {
+                s = &rest[end + 1..];
+                continue;
+            }
+        }
+        return s;
+    }
+}
+
 fn main() {
     if !instance::acquire() {
         return;
@@ -266,6 +328,7 @@ fn main() {
             rd_base_css,
             rd_state,
             rd_plugin_js,
+            rd_load_plugin,
             rd_now_playing,
             rd_tick,
             rd_set_toggle,

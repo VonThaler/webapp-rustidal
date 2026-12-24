@@ -11,6 +11,7 @@
     "allow-rd-base-css",
     "allow-rd-state",
     "allow-rd-plugin-js",
+    "allow-rd-load-plugin",
     "allow-rd-now-playing",
     "allow-rd-tick",
     "allow-rd-set-toggle",

@@ -264,8 +264,8 @@ await check('palette-ctrl-k', async () => {
     assert(loaded, 'command_palette plugin JS did not load');
     await ev(`(() => {
       const opts = { key: 'k', code: 'KeyK', keyCode: 75, ctrlKey: true, bubbles: true, cancelable: true };
+      // One keydown event bubbles to window; dispatching twice toggles open/closed.
       document.dispatchEvent(new KeyboardEvent('keydown', opts));
-      window.dispatchEvent(new KeyboardEvent('keydown', opts));
       return true;
     })()`);
     await sleep(400);

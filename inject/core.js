@@ -301,10 +301,11 @@
     scope.css = [];
   }
 
-  // Run plugin setup while recording timers/listeners it creates synchronously.
-  // The wrappers are restored immediately after the factory returns or throws.
-  function capture(scope, fn) {
-    var prevScope = activeScope;
+  // Wrap global timer/listener APIs while a plugin script is evaluated so
+  // resources it registers synchronously can be released on disable.
+  var captureRestore = null;
+  function beginCapture(scope) {
+    if (captureRestore) return;
     var origInterval = window.setInterval;
     var origTimeout = window.setTimeout;
     var origRaf = window.requestAnimationFrame;
@@ -330,15 +331,18 @@
       return origAdd.call(this, type, listener, opts);
     };
     activeScope = scope;
-    try {
-      return fn();
-    } finally {
-      activeScope = prevScope;
+    captureRestore = function () {
+      activeScope = null;
       if (typeof origInterval === 'function') window.setInterval = origInterval;
       if (typeof origTimeout === 'function') window.setTimeout = origTimeout;
       if (typeof origRaf === 'function') window.requestAnimationFrame = origRaf;
       if (typeof origAdd === 'function') proto.addEventListener = origAdd;
-    }
+      captureRestore = null;
+    };
+  }
+  function capture(scope, fn) {
+    beginCapture(scope);
+    try { return fn(); } finally { if (captureRestore) captureRestore(); }
   }
 
   // Per-plugin RD facade: the public API inherited from RD plus helpers that
@@ -374,43 +378,59 @@
     return api;
   }
 
+  // Rust evaluates plugin JS via WebView2 ExecuteScript to bypass TIDAL's
+  // script-src CSP (which forbids 'unsafe-eval'), calling these hooks around it.
+  var pendingEval = Object.create(null);
+  RD.__beginPlugin = function (name) {
+    RD.__currentScope = createScope(name);
+    RD.__currentFacade = pluginApi(RD.__currentScope);
+    beginCapture(RD.__currentScope);
+  };
+  RD.__endPlugin = function (name, api, error) {
+    if (captureRestore) captureRestore();
+    var scope = RD.__currentScope;
+    var facade = RD.__currentFacade;
+    RD.__currentScope = null;
+    RD.__currentFacade = null;
+    if (error) {
+      console.warn('[rustidal] plugin ' + name + ' failed to load', error);
+      disposeScope(scope);
+      pluginFailed[name] = true;
+    } else if (!isEnabled(name)) {
+      try { if (api && typeof api.destroy === 'function') api.destroy(); } catch (e) {}
+      disposeScope(scope);
+    } else {
+      pluginScopes[name] = scope;
+      RD.plugins[name] = api || {};
+      RD.loaded[name] = true;
+    }
+    var done = pendingEval[name];
+    delete pendingEval[name];
+    if (done) done();
+  };
+
   // Load one enabled plugin. Rust-only plugins (no JS returned) count as
   // loaded; failures are recorded and skipped until the toggle is re-enabled.
   function loadPlugin(name) {
     if (RD.loaded[name] || pluginLoading[name] || pluginFailed[name]) return pluginLoading[name] || Promise.resolve();
-    pluginLoading[name] = RD.invoke('rd_plugin_js', { name: name }).then(function (src) {
-      if (!isEnabled(name)) return;
-      if (!src) {
-        RD.loaded[name] = true;
-        return;
+    var done;
+    var p = new Promise(function (resolve) {
+      done = resolve;
+      pendingEval[name] = resolve;
+    });
+    pluginLoading[name] = RD.invoke('rd_load_plugin', { name: name }).then(function (hasJs) {
+      if (!hasJs) {
+        delete pendingEval[name];
+        if (isEnabled(name)) RD.loaded[name] = true;
+        done();
       }
-      var scope = createScope(name);
-      var api;
-      try {
-        api = capture(scope, function () {
-          return new Function('RD', 'window', 'document', src)(pluginApi(scope), window, document);
-        });
-      } catch (e) {
-        console.warn('[rustidal] plugin ' + name + ' failed to load', e);
-        disposeScope(scope);
-        pluginFailed[name] = true;
-        return;
-      }
-      if (!isEnabled(name)) {
-        // Toggled off while its script was loading.
-        try { if (api && typeof api.destroy === 'function') api.destroy(); } catch (e) {}
-        disposeScope(scope);
-        return;
-      }
-      pluginScopes[name] = scope;
-      RD.plugins[name] = api || {};
-      RD.loaded[name] = true;
     }).catch(function (e) {
       console.warn('[rustidal] plugin ' + name, e);
-    }).then(function () {
-      delete pluginLoading[name];
+      delete pendingEval[name];
+      pluginFailed[name] = true;
+      done();
     });
-    return pluginLoading[name];
+    return p.then(function () { delete pluginLoading[name]; });
   }
 
   // Tear a plugin down: destroy() first, then tracked resources and CSS.
