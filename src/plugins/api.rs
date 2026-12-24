@@ -283,11 +283,10 @@ fn write_response(stream: &mut TcpStream, bytes: &[u8]) {
     let _ = stream.shutdown(std::net::Shutdown::Write);
 }
 
-fn text_response(status: &str, content_type: &str, body: &str, cors: bool) -> Vec<u8> {
+fn text_response(status: &str, content_type: &str, body: &str, _cors: bool) -> Vec<u8> {
     let mut head = format!("HTTP/1.1 {status}\r\n");
-    if cors {
-        head.push_str("Access-Control-Allow-Origin: *\r\n");
-    }
+    // No wildcard CORS: only the same-origin OBS widget on loopback fetches
+    // /now-playing; arbitrary websites cannot read listening metadata.
     head.push_str("Cache-Control: no-store\r\n");
     head.push_str(&format!(
         "Content-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -298,11 +297,8 @@ fn text_response(status: &str, content_type: &str, body: &str, cors: bool) -> Ve
     out
 }
 
-fn empty_response(status: &str, cors: bool) -> Vec<u8> {
+fn empty_response(status: &str, _cors: bool) -> Vec<u8> {
     let mut head = format!("HTTP/1.1 {status}\r\n");
-    if cors {
-        head.push_str("Access-Control-Allow-Origin: *\r\n");
-    }
     head.push_str("Connection: close\r\n\r\n");
     head.into_bytes()
 }
@@ -388,11 +384,11 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Empty configured token means the API is open; otherwise a bearer header or
-/// a `token` query parameter must match exactly.
+/// A non-empty bearer token is always required; an empty configured token
+/// never opens the API to arbitrary local origins.
 fn authorized(expected: &str, headers: &str, query: &str) -> bool {
     if expected.is_empty() {
-        return true;
+        return false;
     }
     if let Some(value) = header_value(headers, "authorization") {
         if let Some((scheme, token)) = value.split_once(' ') {
@@ -491,9 +487,9 @@ mod tests {
     }
 
     #[test]
-    fn auth_is_open_without_token() {
-        assert!(authorized("", "", ""));
-        assert!(authorized("", "Authorization: Basic abc", "token=nope"));
+    fn auth_never_opens_without_token() {
+        assert!(!authorized("", "", ""));
+        assert!(!authorized("", "Authorization: Basic abc", "token=nope"));
     }
 
     #[test]
@@ -546,7 +542,7 @@ mod tests {
             String::from_utf8(text_response("200 OK", "application/json", "{\"ok\":true}", true))
                 .expect("utf8");
         assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
-        assert!(response.contains("Access-Control-Allow-Origin: *\r\n"));
+        assert!(!response.contains("Access-Control-Allow-Origin"));
         assert!(response.ends_with("{\"ok\":true}"));
         let empty =
             String::from_utf8(empty_response("204 No Content", true)).expect("utf8");
@@ -600,11 +596,12 @@ mod tests {
     #[test]
     fn serves_routes_over_http() {
         let shared: Shared = Arc::new(Mutex::new(Runtime::default()));
+        shared.lock().expect("runtime lock").settings.api_token = "s3cret".into();
         let (port, stop, handle) = spawn_test_server(Arc::clone(&shared));
 
-        let health = http_get(port, "/health", None);
+        let health = http_get(port, "/health?token=s3cret", None);
         assert!(health.starts_with("HTTP/1.1 200 OK"), "{health}");
-        assert!(health.contains("Access-Control-Allow-Origin: *"));
+        assert!(!health.contains("Access-Control-Allow-Origin"));
         assert!(health.ends_with("{\"ok\":true}"));
 
         shared
@@ -612,11 +609,11 @@ mod tests {
             .expect("runtime lock")
             .now_playing
             .title = "Test Track".into();
-        let now_playing = http_get(port, "/now-playing", None);
+        let now_playing = http_get(port, "/now-playing?token=s3cret", None);
         assert!(now_playing.starts_with("HTTP/1.1 200 OK"));
         assert!(now_playing.contains("\"title\":\"Test Track\""));
 
-        let overlay = http_get(port, "/overlay", None);
+        let overlay = http_get(port, "/overlay?token=s3cret", None);
         assert!(overlay.starts_with("HTTP/1.1 200 OK"));
         assert!(overlay.contains("Content-Type: text/html"));
         assert!(overlay.contains("id=\"now\""));
@@ -624,7 +621,7 @@ mod tests {
         let favicon = http_get(port, "/favicon.ico", None);
         assert!(favicon.starts_with("HTTP/1.1 204 No Content"));
 
-        let missing = http_get(port, "/nope", None);
+        let missing = http_get(port, "/nope?token=s3cret", None);
         assert!(missing.starts_with("HTTP/1.1 404 Not Found"));
 
         stop.store(true, Ordering::SeqCst);
@@ -643,7 +640,7 @@ mod tests {
 
         let anonymous = http_get(port, "/now-playing", None);
         assert!(anonymous.starts_with("HTTP/1.1 401 Unauthorized"), "{anonymous}");
-        assert!(anonymous.contains("Access-Control-Allow-Origin: *"));
+        assert!(!anonymous.contains("Access-Control-Allow-Origin"));
 
         let wrong = http_get(port, "/now-playing", Some("Bearer nope"));
         assert!(wrong.starts_with("HTTP/1.1 401 Unauthorized"));

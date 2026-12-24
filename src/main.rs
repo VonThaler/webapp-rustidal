@@ -314,6 +314,11 @@ fn main() {
             let handle = app.handle().clone();
             let mut runtime = Runtime::default();
             runtime.settings = Settings::load(&handle);
+            if runtime.settings.on("local_now_playing_api") || runtime.settings.on("stream_overlay") {
+                if let Err(err) = runtime.settings.ensure_api_token(&handle) {
+                    eprintln!("rustidal: could not generate local API token: {err}");
+                }
+            }
             state::load_stats(&handle, &mut runtime);
             let settings = runtime.settings.clone();
             app.manage(Arc::new(Mutex::new(runtime)));
