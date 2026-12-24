@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-load-plugin"
+description = "Enables the rd_load_plugin command without any pre-configured scope."
+commands.allow = ["rd_load_plugin"]
+
+[[permission]]
+identifier = "deny-rd-load-plugin"
+description = "Denies the rd_load_plugin command without any pre-configured scope."
+commands.deny = ["rd_load_plugin"]

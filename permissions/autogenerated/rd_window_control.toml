@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-window-control"
+description = "Enables the rd_window_control command without any pre-configured scope."
+commands.allow = ["rd_window_control"]
+
+[[permission]]
+identifier = "deny-rd-window-control"
+description = "Denies the rd_window_control command without any pre-configured scope."
+commands.deny = ["rd_window_control"]
