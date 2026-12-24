@@ -49,19 +49,46 @@ Rust core (src/)
   `on_settings_changed`, `on_now_playing`, `on_tick`, `plugin_js`.
 - Full module table, sector ownership and the acceptance matrix: [docs/plan.md](docs/plan.md).
 
-## Build & run
+## Build & run (from source)
 
-Requirements: Windows 10/11 with WebView2, Rust (stable), Node 22+ for tooling.
+Requirements: Rust (stable) and the Tauri v2 system prerequisites for your platform.
 
-```powershell
-cargo build
-.\target\debug\rustidal.exe
-# or
-cargo run
+- **Windows 10/11:** WebView2 (preinstalled on current Windows), Microsoft C++ Build Tools.
+- **Linux (Debian/Ubuntu):** `sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxss-dev libayatana-appindicator3-dev`
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/VonThaler/webapp-rustidal.git
+cd webapp-rustidal
+cargo build --release
 ```
+
+Run the built binary:
+
+- Windows: `.\target\release\rustidal.exe`
+- Linux/macOS: `./target/release/rustidal`
 
 First launch opens TIDAL's login page. A second launch focuses the existing window (single
 instance). Remote debugging for the tooling is opt-in - see [docs/testing.md](docs/testing.md).
+
+## Install / release packages
+
+Tagged releases (`v*`) are built by GitHub Actions (`.github/workflows/release.yml`) for Windows,
+Linux, and macOS using the Tauri bundler.
+
+- **Windows:** NSIS installer (`.exe`) / MSI. The installer registers rustidal in the Windows Start
+  Menu (current-user install by default).
+- **Linux:** `.deb` and `.AppImage` bundles.
+- **macOS:** `.dmg` / `.app` bundle.
+
+To build the same install packages locally, install the Tauri CLI and run:
+
+```bash
+cargo install tauri-cli --version "^2"
+cargo tauri build
+```
+
+Artifacts are written under `target/release/bundle/`.
 
 ## Testing
 

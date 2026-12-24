@@ -11,6 +11,31 @@
     "windows": []
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png",
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/icon.ico"
+    ],
+    "category": "Music",
+    "shortDescription": "Lightweight TIDAL desktop shell",
+    "longDescription": "Rust-first Tauri v2 desktop shell that loads the official TIDAL web player with injected CSS/JS. No stream extraction, no DRM handling.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "sound"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
   }
 }
