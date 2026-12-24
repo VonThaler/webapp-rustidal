@@ -12,6 +12,7 @@
 pub mod api;
 pub mod discord;
 pub mod scrobble;
+pub mod stats;
 pub mod system;
 
 use crate::settings::Settings;
@@ -117,6 +118,7 @@ pub fn on_now_playing(app: &tauri::AppHandle, s: &Settings, np: &NowPlaying, is_
     scrobble::on_now_playing(app, s, np, is_new_track);
     api::on_now_playing(app, s, np, is_new_track);
     system::on_now_playing(app, s, np, is_new_track);
+    stats::on_now_playing(app, s, np, is_new_track);
 }
 
 /// Notify every plugin of playback progress (position/playing).
@@ -125,6 +127,7 @@ pub fn on_tick(app: &tauri::AppHandle, s: &Settings, np: &NowPlaying) {
     scrobble::on_tick(app, s, np);
     api::on_tick(app, s, np);
     system::on_tick(app, s, np);
+    stats::on_tick(app, s, np);
 }
 
 #[cfg(test)]

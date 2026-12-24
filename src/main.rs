@@ -102,6 +102,9 @@ fn rd_tick(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, position: f64, p
     }
     let snap = state::lock(rt.inner()).now_playing.clone();
     let s = state::lock(rt.inner()).settings.clone();
+    if std::env::var("RUSTIDAL_STATS_DEBUG").is_ok() {
+        eprintln!("[tick] pos={position:.1} playing={playing} title={:?} stats={}", snap.title, s.on("listening_stats"));
+    }
     plugins::on_tick(&app, &s, &snap);
 }
 
@@ -218,6 +221,11 @@ fn rd_import_settings(app: tauri::AppHandle, rt: tauri::State<'_, Shared>, json:
 fn rd_stats(rt: tauri::State<'_, Shared>) -> serde_json::Value {
     let r = state::lock(rt.inner());
     serde_json::json!({ "entries": &r.stats, "count": r.stats.len() })
+}
+
+#[tauri::command]
+fn rd_recap(rt: tauri::State<'_, Shared>) -> serde_json::Value {
+    plugins::stats::recap(&state::lock(rt.inner()), 10)
 }
 
 #[tauri::command]
@@ -382,6 +390,7 @@ fn main() {
             rd_export_settings,
             rd_import_settings,
             rd_stats,
+            rd_recap,
             rd_window_alpha,
             rd_window_control,
         ])

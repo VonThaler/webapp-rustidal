@@ -366,6 +366,7 @@
       toggleEntry('immersive_lyrics', 'lyrics');
       if (RD.on('theme_picker')) add('themes', 'Themes', 'Appearance', function () { openSettings('theme'); });
       add('stats', 'Listening stats', 'History', openStats);
+      if (RD.on('listening_recap')) add('recap', 'Listening recap', 'History', openStats);
       if (RD.on('copy_actions')) {
         add('copy-link', 'Copy track link', 'Clipboard', copyTrackLink);
         add('copy-lyrics', 'Copy lyrics', 'Clipboard', copyLyrics);
@@ -1050,6 +1051,28 @@
       panel.focus();
       RD.invoke('rd_stats').then(function (result) {
         renderStats(body, result);
+        if (RD.on('listening_recap')) {
+          return RD.invoke('rd_recap').then(function (recap) {
+            body.appendChild(el('h3', 'rd-subtitle', 'Top artists'));
+            var artists = (recap && recap.top_artists) || [];
+            if (!artists.length) body.appendChild(el('p', 'rd-muted', 'No artists yet.'));
+            artists.slice(0, 5).forEach(function (a) {
+              var row = el('div', 'rd-stat-row');
+              row.appendChild(el('span', 'rd-stat-title', a.name));
+              row.appendChild(el('span', 'rd-stat-time', a.plays + ' plays'));
+              body.appendChild(row);
+            });
+            body.appendChild(el('h3', 'rd-subtitle', 'Top albums'));
+            var albums = (recap && recap.top_albums) || [];
+            if (!albums.length) body.appendChild(el('p', 'rd-muted', 'No albums yet.'));
+            albums.slice(0, 5).forEach(function (a) {
+              var row = el('div', 'rd-stat-row');
+              row.appendChild(el('span', 'rd-stat-title', a.name));
+              row.appendChild(el('span', 'rd-stat-time', a.plays + ' plays'));
+              body.appendChild(row);
+            });
+          });
+        }
       }).catch(function (e) {
         warn('stats', e);
         body.textContent = '';

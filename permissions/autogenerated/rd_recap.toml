@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rd-recap"
+description = "Enables the rd_recap command without any pre-configured scope."
+commands.allow = ["rd_recap"]
+
+[[permission]]
+identifier = "deny-rd-recap"
+description = "Denies the rd_recap command without any pre-configured scope."
+commands.deny = ["rd_recap"]
