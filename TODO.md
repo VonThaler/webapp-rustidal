@@ -68,3 +68,14 @@ Audit after Fix 4 (`tools/audit-artwork.mjs`): 119 `<img>` → 113 at 8px, 6 cir
 - [ ] Judge — review against design/efficiency/security guidelines, run the feature matrix, append failures to `ISSUES.md`
 
 Subagent sectors A–J must be verified **serially** (one report at a time: `cargo build` + that sector's test gate) before any commit; parallel agents never touch the git index. Sector J prepared `README.md`, `docs/testing.md`, `docs/rust-guidelines-audit.md` and `tools/acceptance.mjs`; the full live regression is deferred until the parallel app changes settle (see `docs/testing.md`).
+
+## Judge follow-ups (2026-12-24)
+- [ ] Validate `accent` as `#RGB`/`#RRGGBB` and restrict `__ACCENT__` substitution to the gradient line (fix CSS injection in `transparent-accent`).
+- [ ] Add URL scheme allowlist at `on_navigation`/`on_new_window`/`open_external` (`https` in-webview; `https`/`http`/`mailto` external); require `https` for TIDAL hosts.
+- [ ] Provide an explicit secret-clear path so clearing `api_token`/Last.fm/ListenBrainz credentials removes them from `secrets.bin` and from runtime state.
+- [ ] Tighten local API CORS / require a generated bearer token by default so arbitrary sites cannot poll `127.0.0.1:17823/now-playing`.
+- [ ] Wire `listening_stats` to `state::append_stat` and implement `listening_recap`, or remove both non-functional toggles.
+- [ ] Raise transparent-theme scrim/dim-text alpha so dim text reaches ≥4.5:1 on a white wallpaper.
+- [ ] Make `settings.json` saves atomic and non-silent; add `#[serde(default)]` + corrupt-file backup.
+- [ ] Reduce idle RSS toward the ~685 MB official TIDAL baseline (audit WebView2 child processes and injected CSS/DOM overhead).
+- [ ] Work through the remaining 21 open findings in `docs/rust-guidelines-audit.md` (F-02–F-23, F-25) and clear `cargo clippy --all-targets` warnings.
